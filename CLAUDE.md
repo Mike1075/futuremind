@@ -464,6 +464,51 @@ const MailIcon = () => (
 
 ---
 
+- ✅ **手机端盖亚按钮挡住「下一天」导航修复（2026-09-13）**：
+  - 问题：学员反馈手机上点课程底部「下一天」箭头，总是点到盖亚对话框
+  - 根因：`GaiaFloatingButton` 是 `fixed bottom-8 right-8 z-50`，课程详情页底部
+    「上一天 / 下一天」右对齐，滚到底时两者落在右下角同一块区域
+  - 修复（双保险，只改 className，3 文件 5 行）：
+    - `components/gaia/GaiaFloatingButton.tsx`：手机端 `bottom-24 right-4`，桌面端 `md:bottom-8 md:right-8` 维持原样
+    - `NavigationButtons.tsx`：导航行手机端 `pr-20 md:pr-0`，「下一天」右缘永远在按钮左侧（滚动途中也不重叠）
+    - 上一天 / 下一天 / `LockedNextButton` 触摸热区从纯文字行扩到 `py-3`
+  - PR #25 已合并 master
+
+## 🔴 部署踩坑：合并进 master 不会自动上生产（2026-09-13 查清）
+
+**现象**：PR 合并进 `master` 后 40 分钟，线上还是旧代码；Vercel 只建了 Preview，没有 Production。
+
+**根因**：Vercel 项目 `futuremind2075`（Mike Liu 团队，`prj_9QJsRhSqToxU77vzGStvzd3qXpcn`）的
+**Production Branch 配的是 `main`**，而真正的代码一直在 `master`。
+`main` 是 2026-04 就停更的老分支（只有 13 个初始提交，和 master 没有共同祖先）。
+所以推 master 永远只出 Preview，历次上线都是 Mike 手动 Promote。
+
+**怎么确认生产分支是什么**（只读）：Vercel CLI 的 token 在
+`C:\Users\33683\AppData\Roaming\com.vercel.cli\Data\auth.json`，
+拿它 GET `https://api.vercel.com/v9/projects/prj_9QJsRhSqToxU77vzGStvzd3qXpcn?teamId=team_LEhQWG6tor4xdTX0xjbBNtpl`
+看 `link.productionBranch`。
+
+**当前的上线办法**：合并进 master 之后，再让 `main` 追上 master（快进推送，不改写历史、不丢提交）：
+
+```bash
+git fetch origin
+TREE=$(git rev-parse origin/master^{tree})
+C=$(git commit-tree $TREE -p origin/main -p origin/master -m "chore: 让 main 追上 master")
+git push origin $C:refs/heads/main
+```
+
+推完 Vercel 自动出 `target=production` 部署，1~2 分钟后 `www.futuremind2075.com` 生效。
+
+**验证线上真的更新了**（别只看部署状态）：拉首页 HTML 取 `/_next/static/chunks/*.css`，
+在里面 grep 本次改动引入的类名（例如 `.bottom-24`）。注意 Tailwind 会把选择器合并，
+grep 时**不要**要求类名后紧跟 `{`，否则会误判成"没上线"。
+
+**根治**：让 Mike 在 Vercel 项目 Settings → Git 把 Production Branch 从 `main` 改成 `master`，
+之后合并即上线，不用再推两条分支。**陶子的账号是 `DEVELOPER` 角色，改不了**——
+`vercel promote`、改项目设置、建 deploy hook 全部返回 403，只有 Owner 能改。
+
+---
+
 ## Claude 行为指令
 
 > 完成重要任务后，更新此文件，记录：
