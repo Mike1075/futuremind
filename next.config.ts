@@ -22,8 +22,8 @@ const nextConfig: NextConfig = {
     return [
       // 造梦机页面带个人登录状态，同样不许 CDN 缓存
       { source: '/dream', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] },
-      // 页面和接口不缓存；脚本样式（_next/static）和音频零件（audio）是不变的静态文件，允许 CDN 缓存，国内加载快很多
-      { source: '/dream/:path((?!_next/static/|audio/).*)', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] },
+      // 页面和接口不缓存；脚本样式（_next/static）是不变的静态文件，允许 CDN 缓存。音频不能在这一层缓存：这层缓存不区分 Range 分段请求，会把第一段当成任何一段返回，音频会被拼坏
+      { source: '/dream/:path((?!_next/static/).*)', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] },
       {
         // 认证/数据响应绝不能被 CDN 缓存（Vercel 新项目默认会遵循上游 cache-control 缓存外部转发）
         source: '/sb/:path*',
