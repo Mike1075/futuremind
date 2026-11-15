@@ -8,14 +8,21 @@ const nextConfig: NextConfig = {
     // 没配 NEXT_PUBLIC_SUPABASE_URL 时不注册这条（否则 destination 成 "undefined/…"，
     // Next 直接报 Invalid rewrite 起不来）——与 lib/supabase/client.ts "构建期允许缺失"的口径一致。
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    // 造梦机内测网站（独立部署的另一个项目，自带 /dream 路径前缀）挂在本站 /dream 下
+    const dream = 'https://dream-site-flame.vercel.app/dream'
     return {
-      beforeFiles: supabaseUrl
-        ? [{ source: '/sb/:path*', destination: `${supabaseUrl}/:path*` }]
-        : [],
+      beforeFiles: [
+        ...(supabaseUrl ? [{ source: '/sb/:path*', destination: `${supabaseUrl}/:path*` }] : []),
+        { source: '/dream', destination: dream },
+        { source: '/dream/:path*', destination: `${dream}/:path*` },
+      ],
     }
   },
   async headers() {
     return [
+      // 造梦机页面带个人登录状态，同样不许 CDN 缓存
+      { source: '/dream', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] },
+      { source: '/dream/:path*', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] },
       {
         // 认证/数据响应绝不能被 CDN 缓存（Vercel 新项目默认会遵循上游 cache-control 缓存外部转发）
         source: '/sb/:path*',
