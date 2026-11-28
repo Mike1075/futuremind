@@ -76,6 +76,7 @@ const ZapIcon = ({ className = '' }: { className?: string }) => (
 )
 import { useToast } from '@/components/ui/ToastProvider'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { SETH2027_KEYS } from '@/lib/courses/seth2027'
 
 interface CourseSystem {
   id: string
@@ -136,7 +137,7 @@ export default function CoursesPage() {
 
   const deleteCourse = async (courseId: string, courseTitle: string, systemKey: string) => {
     // 检查是否是原始课程
-    const protectedCourses = ['listening', 'earth', 'pbl', 'icarus', 'dawn_awakening', 'dependency_freedom', 'desire_flame', 'wisdom_awakening', 'energy_alchemy']
+    const protectedCourses = ['listening', 'earth', 'pbl', 'icarus', 'dawn_awakening', 'dependency_freedom', 'desire_flame', 'wisdom_awakening', 'energy_alchemy', ...SETH2027_KEYS]
     if (protectedCourses.includes(systemKey)) {
       toast.warning('原始课程不可删除\n\n「' + courseTitle + '」是系统预设课程，不能删除。\n只有新增的课程可以删除。')
       return
@@ -341,7 +342,7 @@ export default function CoursesPage() {
             }
 
             // 检查是否是原始课程（不可删除）
-            const protectedCourses = ['listening', 'earth', 'pbl', 'icarus', 'dawn_awakening', 'dependency_freedom', 'desire_flame', 'wisdom_awakening', 'energy_alchemy']
+            const protectedCourses = ['listening', 'earth', 'pbl', 'icarus', 'dawn_awakening', 'dependency_freedom', 'desire_flame', 'wisdom_awakening', 'energy_alchemy', ...SETH2027_KEYS]
             const isDeletable = !protectedCourses.includes(course.system_key)
 
             return (

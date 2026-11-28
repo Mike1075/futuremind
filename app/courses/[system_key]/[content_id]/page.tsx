@@ -12,6 +12,8 @@ import { CollapsibleSection } from '@/components/courses/CollapsibleSection'
 import { formatCourseText } from '@/lib/utils/text-formatter'
 import { AudioPlayer } from '@/components/courses/AudioPlayer'
 import { NavigationButtons } from './NavigationButtons'
+import { getSeth2027Source } from '@/lib/courses/seth2027-source'
+import { isSeth2027Course } from '@/lib/courses/seth2027'
 
 // Resource 类型定义（对应 course_contents.resources 的结构）
 interface Resource {
@@ -68,6 +70,11 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
   const adminEmails = ['3368327@qq.com', 'onestnet@gmail.com']
   const isAdmin = adminEmails.includes(user.email || '')
 
+  // 2027 赛斯课程在正式开放（is_active）之前只有管理员能看
+  if (isSeth2027Course(systemKey) && !courseSystem.is_active && !isAdmin) {
+    redirect('/portal')
+  }
+
   if (courseSystem.structure_type === 'daily_sequential' && !isAdmin) {
     // 检查1：日期是否已到达（防止访问未来日期的冥想课程）
     if (!CourseService.isCourseDateReached(systemKey, content.sequence_number)) {
@@ -121,6 +128,9 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
 
   const hasPassedAssignment = !!passedSubmission
   const currentHighestScore = highestSubmission?.score || 0
+
+  // 2027 赛斯课程：当天内容的出处（非该系列课程为 null）
+  const sethSource = getSeth2027Source(systemKey, content.sequence_number)
 
   // PBL项目使用专属详情页
   if (content.content_type === 'icarus') {
@@ -405,7 +415,7 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
 
           {content.original_text && (
             <CollapsibleSection
-              title="📖 原文摘录"
+              title={sethSource ? '💡 核心洞见' : '📖 原文摘录'}
               bgColor="bg-blue-500/10"
               borderColor="border-blue-500/30"
               defaultOpen={false}
@@ -576,6 +586,28 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
         {/* 课程内容 */}
         <div className="mb-12">
           {renderContent()}
+
+          {/* 出处：2027 赛斯课程每天对应《个人实相的本质》的章节，点击跳到赛斯网站的解读页 */}
+          {sethSource && (
+            <p className="mt-4 text-xs text-gray-500 leading-relaxed">
+              源自{sethSource.text}
+              <span className="mx-1">·</span>
+              延伸阅读 Mike 老师解读：
+              {sethSource.links.map((link, i) => (
+                <span key={link.url}>
+                  {i > 0 && '、'}
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-purple-300/80 underline underline-offset-2 hover:text-purple-200 transition-colors"
+                  >
+                    {link.label}
+                  </a>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
 
         {/* 作业提交和优秀作业展示 */}

@@ -21,6 +21,8 @@ interface MeditationCalendarViewProps {
   colors: Array<{ from: string; to: string }>
   titleGradient: string // CSS gradient class for title
   subtitle: string
+  /** 课程头部简介下方的附加内容（如月度寄语），可选 */
+  headerExtra?: React.ReactNode
 }
 
 // 星期几的中文名称
@@ -40,7 +42,8 @@ export function MeditationCalendarView({
   systemKey,
   colors,
   titleGradient,
-  subtitle
+  subtitle,
+  headerExtra
 }: MeditationCalendarViewProps) {
   const [showProfileModal, setShowProfileModal] = useState(false)
   const [hoveredDay, setHoveredDay] = useState<number | null>(null)
@@ -150,6 +153,7 @@ export function MeditationCalendarView({
           </h1>
           <p className="text-gray-400 mb-2 max-w-2xl mx-auto">{subtitle}</p>
           <p className="text-gray-500 text-sm max-w-2xl mx-auto">{courseSystem.description}</p>
+          {headerExtra}
 
           {/* 进度显示 */}
           <div className="mt-6 inline-flex items-center gap-4 bg-gray-900/50 border border-gray-800 rounded-full px-6 py-3">
