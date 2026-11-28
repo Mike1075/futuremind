@@ -204,10 +204,18 @@ def main():
                 stats["音频上传"] += 1
                 if a.dry_run:
                     continue
-                r = requests.post(f"{URL}/storage/v1/object/{BUCKET}/{audio_path(d['month'], d['day'])}",
-                                  headers={"apikey": KEY, "Authorization": f"Bearer {KEY}",
-                                           "Content-Type": "audio/mpeg", "x-upsert": "true"},
-                                  data=local.read_bytes(), timeout=180)
+                for attempt in range(5):  # 覆盖式上传，重试安全
+                    try:
+                        r = requests.post(f"{URL}/storage/v1/object/{BUCKET}/{audio_path(d['month'], d['day'])}",
+                                          headers={"apikey": KEY, "Authorization": f"Bearer {KEY}",
+                                                   "Content-Type": "audio/mpeg", "x-upsert": "true"},
+                                          data=local.read_bytes(), timeout=180)
+                        if r.status_code < 500:
+                            break
+                    except requests.exceptions.RequestException:
+                        if attempt == 4:
+                            raise
+                    time.sleep(5 * (attempt + 1))
                 if r.status_code >= 300:
                     raise RuntimeError(f"上传 {local.name} 失败 {r.status_code}: {r.text[:200]}")
                 rest("POST", "media_resources", json={
