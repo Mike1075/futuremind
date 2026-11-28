@@ -1,5 +1,9 @@
 # FutureMind Institute 项目上下文
 
+> **接手先读**：根目录 `HANDOFF.md`（当前状态与下一步）。
+> 改代码前读 `docs/踩坑记录.md`，别重踩。
+> 背景文档在 `docs/`：决策记录 · 开发文档(DEVELOPMENT.md) · handover/（历史交接）。
+
 ## 项目概述
 FutureMind Institute（未来心智研究院）是一个面向青少年的教育平台，提供多种创新课程体系。
 
@@ -36,6 +40,7 @@ docs/                  # 详细文档
 8. **放下：驾驭能量 (energy_alchemy)** - 克里希那穆提六月主题，30天探索
 9. **盖亚对话 (Gaia Dialog)** - AI 对话系统
 10. **赛斯365 (Seth365)** - 每日灵感壁纸系统
+11. **2027 赛斯《个人实相的本质》月度课 (seth2027_01 … seth2027_12)** - 12 门、365 天，详见下方「2027 赛斯月度课程」
 
 ## 用户角色
 - `student` - 学生
@@ -171,6 +176,37 @@ public/seth365/wallpapers/    # 壁纸图片（704张）
 | 锁定提示 | `LockedDateModal.tsx` | 未来日期友好提示 |
 
 **数据模型**: `lib/seth365/wallpaper.ts`
+
+---
+
+## 2027 赛斯月度课程（2026-11-28 新增）
+
+2027 年公益陪伴课，内容源自赛斯《个人实相的本质》。与 2026 年克氏 12 门课并存，不覆盖。
+
+| 项 | 值 |
+|---|---|
+| system_key | `seth2027_01` … `seth2027_12`（第 N 天 = 2027 年该月 N 日） |
+| 统一配置 | `lib/courses/seth2027.ts`（月份、主题、配色；12 个月共用 `Seth2027CourseView`） |
+| 出处链接 | `lib/courses/seth2027-sources.json`（脚本生成，勿手改）→ 跳 `www.seth.org.cn/commentary/personal-reality/{章}#session-{节}`，是 Mike 老师解读页，不是赛斯原文 |
+| 文稿原件 | `C:\陶子的文件\工作盘\工作安排6年赛斯金句\网站2027冥想材料\` |
+| 音频 | 豆包「鸡汤女」，语速 0.9、段间停 3 秒；Storage `media/uploads/seth2027/meditation_2027_MM_DD.mp3` |
+| 月度寄语 | 存 `course_systems.structure_config.monthly_message`，日历页顶部可展开 |
+
+**改文稿后的重跑顺序**（都在 `scripts/seth2027/`，全部可重复跑）：
+```bash
+python -X utf8 scripts/seth2027/parse.py          # 文稿 → out/days.json + 出处链接表
+npx tsx scripts/seth2027/render_check.tsx         # 365 天过一遍排版器，查残留符号/出处/日期
+python -X utf8 scripts/seth2027/import_db.py      # 写库（按 课程+第几天 找到就更新）
+python -X utf8 scripts/seth2027/gen_audio.py --only 01-01 --force   # 改了引导语才需要重做音频
+python -X utf8 scripts/seth2027/import_db.py --audio    # 上传音频并登记
+python -X utf8 scripts/seth2027/import_db.py --verify   # 只读核对库与文稿一致
+```
+
+**注意**：
+- 未开放（`is_active=false`）的 seth2027 课程只有管理员邮箱能进；开放用 `import_db.py --activate`。
+- 日历页只向浏览器下发标题，不下发正文（2026 年的课仍是整包下发，未改）。
+- 书里一节常跨两章：文稿写「第十一章 第642节」而网站把 642 节标题放在第十章时，链到第十一章页首。
+- 音频生成别多开进程：这台机器内存紧，6 路并行时被系统按内存不足杀过一次。
 
 ---
 
@@ -474,38 +510,8 @@ const MailIcon = () => (
     - 上一天 / 下一天 / `LockedNextButton` 触摸热区从纯文字行扩到 `py-3`
   - PR #25 已合并 master
 
-## 🔴 部署踩坑：合并进 master 不会自动上生产（2026-09-13 查清）
-
-**现象**：PR 合并进 `master` 后 40 分钟，线上还是旧代码；Vercel 只建了 Preview，没有 Production。
-
-**根因**：Vercel 项目 `futuremind2075`（Mike Liu 团队，`prj_9QJsRhSqToxU77vzGStvzd3qXpcn`）的
-**Production Branch 配的是 `main`**，而真正的代码一直在 `master`。
-`main` 是 2026-04 就停更的老分支（只有 13 个初始提交，和 master 没有共同祖先）。
-所以推 master 永远只出 Preview，历次上线都是 Mike 手动 Promote。
-
-**怎么确认生产分支是什么**（只读）：Vercel CLI 的 token 在
-`C:\Users\33683\AppData\Roaming\com.vercel.cli\Data\auth.json`，
-拿它 GET `https://api.vercel.com/v9/projects/prj_9QJsRhSqToxU77vzGStvzd3qXpcn?teamId=team_LEhQWG6tor4xdTX0xjbBNtpl`
-看 `link.productionBranch`。
-
-**当前的上线办法**：合并进 master 之后，再让 `main` 追上 master（快进推送，不改写历史、不丢提交）：
-
-```bash
-git fetch origin
-TREE=$(git rev-parse origin/master^{tree})
-C=$(git commit-tree $TREE -p origin/main -p origin/master -m "chore: 让 main 追上 master")
-git push origin $C:refs/heads/main
-```
-
-推完 Vercel 自动出 `target=production` 部署，1~2 分钟后 `www.futuremind2075.com` 生效。
-
-**验证线上真的更新了**（别只看部署状态）：拉首页 HTML 取 `/_next/static/chunks/*.css`，
-在里面 grep 本次改动引入的类名（例如 `.bottom-24`）。注意 Tailwind 会把选择器合并，
-grep 时**不要**要求类名后紧跟 `{`，否则会误判成"没上线"。
-
-**根治**：让 Mike 在 Vercel 项目 Settings → Git 把 Production Branch 从 `main` 改成 `master`，
-之后合并即上线，不用再推两条分支。**陶子的账号是 `DEVELOPER` 角色，改不了**——
-`vercel promote`、改项目设置、建 deploy hook 全部返回 403，只有 Owner 能改。
+> ⚠️ **上线不是「合并进 master」就完事**：Vercel 生产分支配的是废弃的 `main`，
+> 合并后必须再让 `main` 追上 `master` 才会上生产。步骤见 `docs/踩坑记录.md` 第 2 条。
 
 ---
 
