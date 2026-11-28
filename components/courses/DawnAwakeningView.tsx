@@ -101,7 +101,7 @@ export function DawnAwakeningView({ courseSystem, contents, completionMap, score
   }, [contents])
 
   // 预先计算解锁状态映射
-  // 解锁条件：1. 日期已到 2. 前一天分数>=60（第一天无需分数条件）
+  // 解锁条件：日期已到即可（2026-11-28 起不再要求前一天交作业）
   // 管理员可以跳过所有限制
   const unlockMap = useMemo(() => {
     const map = new Map<string, boolean>()
@@ -117,20 +117,11 @@ export function DawnAwakeningView({ courseSystem, contents, completionMap, score
       const courseDate = new Date(2026, 1, 6 + index) // 2月6日 + index天
       const dateReached = today >= courseDate
 
-      if (index === 0) {
-        // 第一天只需要日期到了就解锁
-        map.set(content.id, dateReached)
-      } else {
-        // 后续天需要：日期到了 + 前一天分数>=60
-        const prevContent = contents[index - 1]
-        const prevUnlocked = map.get(prevContent.id) === true
-        const prevScore = scoreMap.get(prevContent.id) || 0
-        map.set(content.id, dateReached && prevUnlocked && prevScore >= 60)
-      }
+      map.set(content.id, dateReached)
     })
 
     return map
-  }, [contents, scoreMap, today, bypassDateCheck])
+  }, [contents, today, bypassDateCheck])
 
   // 计算进度
   const completedCount = Array.from(completionMap.values()).filter(Boolean).length
@@ -386,7 +377,7 @@ export function DawnAwakeningView({ courseSystem, contents, completionMap, score
 
         {/* 底部说明 */}
         <div className="text-center mt-8 text-gray-400 text-sm">
-          <p>🌅 每天完成冥想练习并获得60分以上，解锁下一天的内容</p>
+          <p>🌅 每天日期到了就能看当天内容，作业自愿提交</p>
         </div>
       </div>
 
