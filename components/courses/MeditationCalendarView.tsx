@@ -91,7 +91,7 @@ export function MeditationCalendarView({
   }, [contents, year, monthIndex, daysInMonth])
 
   // 预先计算解锁状态映射
-  // 解锁条件：1. 日期已到 2. 前一天分数>=60（第一天无需分数条件）
+  // 解锁条件：日期已到即可（2026-11-28 起不再要求前一天交作业）
   const unlockMap = useMemo(() => {
     const map = new Map<string, boolean>()
 
@@ -106,20 +106,11 @@ export function MeditationCalendarView({
       const courseDate = new Date(year, monthIndex, index + 1)
       const dateReached = today >= courseDate
 
-      if (index === 0) {
-        // 第一天只需要日期到了就解锁
-        map.set(content.id, dateReached)
-      } else {
-        // 后续天需要：日期到了 + 前一天分数>=60
-        const prevContent = contents[index - 1]
-        const prevUnlocked = map.get(prevContent.id) === true
-        const prevScore = scoreMap.get(prevContent.id) || 0
-        map.set(content.id, dateReached && prevUnlocked && prevScore >= 60)
-      }
+      map.set(content.id, dateReached)
     })
 
     return map
-  }, [contents, scoreMap, today, bypassDateCheck, year, monthIndex])
+  }, [contents, today, bypassDateCheck, year, monthIndex])
 
   // 计算进度
   const completedCount = Array.from(completionMap.values()).filter(Boolean).length

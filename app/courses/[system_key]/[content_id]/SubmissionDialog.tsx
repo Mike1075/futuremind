@@ -31,6 +31,8 @@ interface SubmissionDialogProps {
   userId: string
   contentId: string
   contentTitle: string
+  /** 是否靠作业 60 分解锁下一课（月度冥想课为 false，不显示解锁提示） */
+  scoreGated?: boolean
   onClose: () => void
   onSuccess: (score?: number, isPublic?: boolean) => void
 }
@@ -39,6 +41,7 @@ export default function SubmissionDialog({
   userId,
   contentId,
   contentTitle,
+  scoreGated = true,
   onClose,
   onSuccess
 }: SubmissionDialogProps) {
@@ -362,7 +365,7 @@ export default function SubmissionDialog({
               </div>
 
               {/* 🔥 解锁状态提示 */}
-              {result.unlocked_next ? (
+              {!scoreGated ? null : result.unlocked_next ? (
                 <div className="bg-gradient-to-r from-green-900/30 to-emerald-900/30 border border-green-600/50 rounded-lg p-4">
                   <div className="flex items-start gap-3">
                     <svg className="w-6 h-6 text-green-400 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">

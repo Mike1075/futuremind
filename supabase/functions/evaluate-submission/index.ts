@@ -8,8 +8,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 // ⚠️ 2026-07-11：xAI Grok 服务批改全线失败（作业卡在 under_review），已回退到 OpenAI。
-// 若日后 xAI 恢复/充值，改回 XAI_API_KEY + api.x.ai + grok 模型即可（见下方调用处）。
-const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')!
+// ⚠️ 2026-09-10：OpenAI 账户额度耗尽（insufficient_quota/credit_balance_exhausted），批改全线失败，改用 MiniMax M3。
+// 若日后 OpenAI/xAI 恢复，改回对应 KEY + endpoint + model 即可（见下方调用处）。
+const MINIMAX_API_KEY = Deno.env.get('MINIMAX_API_KEY')!
 
 // 初始化Supabase客户端（使用Service Role绕过RLS）
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
@@ -324,17 +325,17 @@ serve(async (req) => {
       .replace('{recent_history}', recentHistory)
       .replace('{submission_content}', submission_content)
 
-    // 5. 调用 OpenAI API 进行评估
-    console.log('🤖 调用 OpenAI API 进行评估...')
+    // 5. 调用 MiniMax M3 API 进行评估
+    console.log('🤖 调用 MiniMax M3 API 进行评估...')
 
-    const openaiResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+    const minimaxResponse = await fetch('https://api.minimaxi.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Authorization': `Bearer ${MINIMAX_API_KEY}`,
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: 'MiniMax-M3',
         messages: [
           {
             role: 'system',
@@ -347,29 +348,53 @@ serve(async (req) => {
         ],
         temperature: 0.7,
         max_tokens: 1000,
+        // 关掉思考模式：M3 默认会把 <think>…</think> 混进正文，reasoning_effort/enable_thinking 会被忽略，只有这个参数有效
+        thinking: { type: 'disabled' },
+        // 强制纯 JSON 输出：M3 偶尔会在 JSON 前面加一段散文式前言，导致 JSON.parse 失败
+        response_format: { type: 'json_object' },
       }),
     })
 
-    if (!openaiResponse.ok) {
-      const errorText = await openaiResponse.text()
-      console.error('❌ OpenAI API 调用失败:', errorText)
-      throw new Error(`OpenAI API error: ${errorText}`)
+    if (!minimaxResponse.ok) {
+      const errorText = await minimaxResponse.text()
+      console.error('❌ MiniMax API 调用失败:', errorText)
+      throw new Error(`MiniMax API error: ${errorText}`)
     }
 
-    const openaiData = await openaiResponse.json()
-    const aiResultText = openaiData.choices[0].message.content
+    const minimaxData = await minimaxResponse.json()
+    // MiniMax 原生接口额度耗尽时会返回 HTTP 200 但错误藏在 base_resp 里
+    if (minimaxData.base_resp?.status_code && minimaxData.base_resp.status_code !== 0) {
+      console.error('❌ MiniMax API 返回错误:', minimaxData.base_resp)
+      throw new Error(`MiniMax API error: ${minimaxData.base_resp.status_msg || JSON.stringify(minimaxData.base_resp)}`)
+    }
+    let aiResultText = minimaxData.choices[0].message.content
 
     console.log('📥 AI返回内容:', aiResultText.substring(0, 200))
 
     // 6. 解析AI返回的JSON
     let aiResult
     try {
-      // 清理可能的Markdown代码块
+      // 剥离可能混入的思考过程标签
       let cleanedText = aiResultText.trim()
+      cleanedText = cleanedText.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+      if (cleanedText.includes('</think>')) {
+        cleanedText = cleanedText.slice(cleanedText.lastIndexOf('</think>') + 8).trim()
+      }
+
+      // 清理可能的Markdown代码块
       if (cleanedText.startsWith('```json')) {
         cleanedText = cleanedText.replace(/^```json\s*\n?/, '').replace(/\n?```\s*$/, '')
       } else if (cleanedText.startsWith('```')) {
         cleanedText = cleanedText.replace(/^```\s*\n?/, '').replace(/\n?```\s*$/, '')
+      }
+
+      // 兜底：如果模型在 JSON 前后混入了散文式前言/后语，截取第一个 { 到最后一个 } 之间的部分
+      if (!cleanedText.startsWith('{')) {
+        const firstBrace = cleanedText.indexOf('{')
+        const lastBrace = cleanedText.lastIndexOf('}')
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          cleanedText = cleanedText.slice(firstBrace, lastBrace + 1)
+        }
       }
 
       aiResult = JSON.parse(cleanedText)
@@ -546,7 +571,34 @@ function calculateGrowthPoints(growthImpact: any): number {
 // 这些账号用于测试/演示，可以跳过链式解锁检查
 const ADMIN_EMAILS = ['3368327@qq.com', 'onestnet@gmail.com']
 
-// 辅助函数：检查课程解锁状态（链式检查）
+// 月度冥想课每个 system_key 对应的 [年, 月(0起), 第1天是几号]
+// 与 lib/services/course.service.ts 的 isCourseDateReached 保持一致
+const COURSE_START: Record<string, [number, number, number]> = {
+  dawn_awakening: [2026, 1, 6],
+  dependency_freedom: [2026, 2, 1],
+  desire_flame: [2026, 3, 1],
+  wisdom_awakening: [2026, 4, 1],
+  energy_alchemy: [2026, 5, 1],
+  sorrow_alchemy: [2026, 6, 1],
+  reality_facing: [2026, 7, 1],
+  mind_insight: [2026, 8, 1],
+  time_transformation: [2026, 9, 1],
+  compassion_rebirth: [2026, 10, 1],
+  meditation_solitude: [2026, 11, 1],
+}
+
+// 第 N 天的日期是否已到（按中国时区的"今天"）；不在表里的课程不做日期限制
+function courseDateReached(systemKey: string, sequenceNumber: number): boolean {
+  let start = COURSE_START[systemKey]
+  const seth = /^seth2027_(0[1-9]|1[0-2])$/.exec(systemKey || '')
+  if (seth) start = [2027, parseInt(seth[1], 10) - 1, 1]
+  if (!start) return true
+  const china = new Date(Date.now() + 8 * 60 * 60 * 1000)
+  const today = Date.UTC(china.getUTCFullYear(), china.getUTCMonth(), china.getUTCDate())
+  return today >= Date.UTC(start[0], start[1], start[2] + sequenceNumber - 1)
+}
+
+// 辅助函数：检查课程解锁状态（日期检查）
 async function checkCourseUnlock(
   userId: string,
   contentId: string
@@ -574,7 +626,7 @@ async function checkCourseUnlock(
     // 2. 获取课程体系信息
     const { data: system, error: systemError } = await supabase
       .from('course_systems')
-      .select('id, structure_type')
+      .select('id, structure_type, system_key')
       .eq('id', content.system_id)
       .single()
 
@@ -587,61 +639,9 @@ async function checkCourseUnlock(
       return { isUnlocked: true }
     }
 
-    // 第一天永远解锁
-    if (content.sequence_number === 1) {
-      return { isUnlocked: true }
-    }
-
-    // 3. 获取该课程体系中所有 sequence_number < 当前 的课程
-    const { data: previousContents, error: prevError } = await supabase
-      .from('course_contents')
-      .select('id, sequence_number')
-      .eq('system_id', system.id)
-      .eq('is_published', true)
-      .lt('sequence_number', content.sequence_number)
-      .order('sequence_number', { ascending: true })
-
-    if (prevError || !previousContents) {
-      return { isUnlocked: false, reason: '查询课程失败' }
-    }
-
-    if (previousContents.length === 0) {
-      return { isUnlocked: true }
-    }
-
-    // 4. 获取用户在这些课程中的提交分数
-    const previousContentIds = previousContents.map(c => c.id)
-
-    const { data: submissions, error: subError } = await supabase
-      .from('user_submissions')
-      .select('course_content_id, score')
-      .eq('user_id', userId)
-      .in('course_content_id', previousContentIds)
-      .eq('status', 'approved')
-
-    if (subError) {
-      return { isUnlocked: false, reason: '查询提交记录失败' }
-    }
-
-    // 5. 创建分数映射（取最高分）
-    const scoreMap = new Map<string, number>()
-    submissions?.forEach(sub => {
-      if (!sub.course_content_id) return
-      const existingScore = scoreMap.get(sub.course_content_id) || 0
-      if (sub.score && sub.score > existingScore) {
-        scoreMap.set(sub.course_content_id, sub.score)
-      }
-    })
-
-    // 6. 链式检查：从第1天开始，每一天都必须>=60分
-    for (const prevContent of previousContents) {
-      const score = scoreMap.get(prevContent.id) || 0
-      if (score < 60) {
-        return {
-          isUnlocked: false,
-          reason: `需要先完成第${prevContent.sequence_number}天的课程（获得60分以上）`
-        }
-      }
+    // 2026-11-28 起：月度冥想课只看日期，不再要求前一天交作业
+    if (!courseDateReached(system.system_key, content.sequence_number)) {
+      return { isUnlocked: false, reason: '这一天的课程日期还没到，暂时不能提交作业' }
     }
 
     return { isUnlocked: true }

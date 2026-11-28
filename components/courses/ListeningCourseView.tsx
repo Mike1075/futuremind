@@ -83,21 +83,9 @@ export function ListeningCourseView({ courseSystem, contents, completionMap, sco
     return path
   }
 
-  // 🔒 预先计算解锁状态映射（链式检查：必须前面所有课程都>=60分）
+  // 全部解锁：这门课没有日期限制，2026-11-28 起也不再要求前一天交作业
   const unlockMap = new Map<string, boolean>()
-  contents.forEach((content, index) => {
-    if (index === 0) {
-      // 第一天永远解锁
-      unlockMap.set(content.id, true)
-    } else {
-      // 检查前一天是否解锁 AND 前一天分数>=60
-      const prevContent = contents[index - 1]
-      const prevUnlocked = unlockMap.get(prevContent.id) === true
-      const prevScore = scoreMap.get(prevContent.id) || 0
-      // 链式解锁：前一天必须已解锁且>=60分
-      unlockMap.set(content.id, prevUnlocked && prevScore >= 60)
-    }
-  })
+  contents.forEach(content => unlockMap.set(content.id, true))
 
   // 计算进度
   const completedCount = Array.from(completionMap.values()).filter(Boolean).length

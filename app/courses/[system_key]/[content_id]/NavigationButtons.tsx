@@ -10,6 +10,8 @@ interface NavigationButtonsProps {
   nextContentId: string | null
   initialUnlocked: boolean
   currentHighestScore: number
+  /** 下一天还没到日期（月度冥想课）：与作业无关，交了也不解锁 */
+  lockedByDate?: boolean
 }
 
 export function NavigationButtons({
@@ -17,7 +19,8 @@ export function NavigationButtons({
   prevContentId,
   nextContentId,
   initialUnlocked,
-  currentHighestScore
+  currentHighestScore,
+  lockedByDate = false
 }: NavigationButtonsProps) {
   // 使用客户端状态管理解锁状态，这样提交作业后可以立即更新
   const [isUnlocked, setIsUnlocked] = useState(initialUnlocked)
@@ -50,7 +53,9 @@ export function NavigationButtons({
       )}
 
       {nextContentId ? (
-        isUnlocked ? (
+        lockedByDate ? (
+          <span className="flex items-center py-3 pl-3 pr-1 text-gray-600">下一天 · 日期未到</span>
+        ) : isUnlocked ? (
           <Link
             href={`/courses/${systemKey}/${nextContentId}`}
             className="flex items-center py-3 pl-3 pr-1 text-gray-400 hover:text-white transition-colors"

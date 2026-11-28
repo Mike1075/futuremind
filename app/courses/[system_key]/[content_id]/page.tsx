@@ -76,14 +76,8 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
   }
 
   if (courseSystem.structure_type === 'daily_sequential' && !isAdmin) {
-    // 检查1：日期是否已到达（防止访问未来日期的冥想课程）
+    // 日期到了就能看（防止访问未来日期的冥想课程）；2026-11-28 起不再要求前一天交作业
     if (!CourseService.isCourseDateReached(systemKey, content.sequence_number)) {
-      redirect(`/courses/${systemKey}`)
-    }
-
-    // 检查2：分数链式解锁（前一天必须>=60分）
-    const unlockStatus = await CourseService.checkListeningCourseUnlock(user.id, contentId)
-    if (!unlockStatus.isUnlocked) {
       redirect(`/courses/${systemKey}`)
     }
   }
@@ -127,6 +121,10 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
   ])
 
   const hasPassedAssignment = !!passedSubmission
+  // 月度冥想课：下一天只看日期，不看作业分数；其他课程仍按作业 60 分解锁
+  const isDailyCourse = courseSystem.structure_type === 'daily_sequential'
+  const nextDateReached = !nextContent || isAdmin ||
+    CourseService.isCourseDateReached(systemKey, nextContent.sequence_number)
   const currentHighestScore = highestSubmission?.score || 0
 
   // 2027 赛斯课程：当天内容的出处（非该系列课程为 null）
@@ -615,6 +613,7 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
           userId={user.id}
           contentId={contentId}
           contentTitle={content.title}
+          scoreGated={!isDailyCourse}
         />
 
         {/* 导航按钮 - 使用客户端组件以支持提交作业后立即解锁 */}
@@ -622,7 +621,8 @@ async function ContentDetail({ systemKey, contentId }: { systemKey: string, cont
           systemKey={systemKey}
           prevContentId={prevContent?.id || null}
           nextContentId={nextContent?.id || null}
-          initialUnlocked={hasPassedAssignment}
+          initialUnlocked={isDailyCourse ? nextDateReached : hasPassedAssignment}
+          lockedByDate={isDailyCourse && !nextDateReached}
           currentHighestScore={currentHighestScore}
         />
     </ContentDetailWrapper>

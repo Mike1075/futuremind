@@ -9,12 +9,15 @@ interface CourseContentClientProps {
   userId: string
   contentId: string
   contentTitle: string
+  /** 是否靠作业 60 分解锁下一课（月度冥想课为 false） */
+  scoreGated?: boolean
 }
 
 export function CourseContentClient({
   userId,
   contentId,
-  contentTitle
+  contentTitle,
+  scoreGated = true
 }: CourseContentClientProps) {
   const [publicSubmissionsRefreshKey, setPublicSubmissionsRefreshKey] = useState(0)
 
@@ -31,6 +34,7 @@ export function CourseContentClient({
           userId={userId}
           contentId={contentId}
           contentTitle={contentTitle}
+          scoreGated={scoreGated}
           onVisibilityChanged={handleVisibilityChanged}
         />
       </div>

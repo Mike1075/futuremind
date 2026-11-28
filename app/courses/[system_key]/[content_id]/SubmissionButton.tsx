@@ -10,6 +10,7 @@ interface SubmissionButtonProps {
   userId: string
   contentId: string
   contentTitle: string
+  scoreGated?: boolean
   onVisibilityChanged?: () => void
 }
 
@@ -17,6 +18,7 @@ export default function SubmissionButton({
   userId,
   contentId,
   contentTitle,
+  scoreGated = true,
   onVisibilityChanged
 }: SubmissionButtonProps) {
   const router = useRouter()
@@ -78,6 +80,7 @@ export default function SubmissionButton({
           userId={userId}
           contentId={contentId}
           contentTitle={contentTitle}
+          scoreGated={scoreGated}
           onClose={() => setIsDialogOpen(false)}
           onSuccess={handleSuccess}
         />
