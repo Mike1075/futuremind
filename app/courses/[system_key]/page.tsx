@@ -18,6 +18,8 @@ import { SeptemberCourseView } from '@/components/courses/SeptemberCourseView'
 import { OctoberCourseView } from '@/components/courses/OctoberCourseView'
 import { NovemberCourseView } from '@/components/courses/NovemberCourseView'
 import { DecemberCourseView } from '@/components/courses/DecemberCourseView'
+import { Seth2027CourseView } from '@/components/courses/Seth2027CourseView'
+import { isSeth2027Course } from '@/lib/courses/seth2027'
 import type { CourseContent } from '@/lib/supabase/database.types'
 
 // ✅ 性能优化：启用30秒缓存，大幅提升页面加载速度
@@ -59,6 +61,15 @@ async function CourseContent({ systemKey }: { systemKey: string }) {
 
   const { system: courseSystem, contents } = courseData
 
+  // 2027 赛斯课程在正式开放（is_active）之前只有管理员能看，防止凭网址提前进入
+  if (
+    isSeth2027Course(systemKey) &&
+    !courseSystem.is_active &&
+    !['3368327@qq.com', 'onestnet@gmail.com'].includes(user.email || '')
+  ) {
+    redirect('/portal')
+  }
+
   // PBL课程使用专属视图
   if (systemKey === 'icarus') {
     return <PBLCourseView courseSystem={courseSystem} />
@@ -68,7 +79,7 @@ async function CourseContent({ systemKey }: { systemKey: string }) {
   const contentIds = contents.map(c => c.id)
 
   // 冥想课程需要分数映射（链式解锁），与进度一起并行获取
-  const isMeditationCourse = ['listening', 'dawn_awakening', 'dependency_freedom', 'desire_flame', 'wisdom_awakening', 'energy_alchemy', 'sorrow_alchemy', 'reality_facing', 'mind_insight', 'time_transformation', 'compassion_rebirth', 'meditation_solitude'].includes(systemKey)
+  const isMeditationCourse = ['listening', 'dawn_awakening', 'dependency_freedom', 'desire_flame', 'wisdom_awakening', 'energy_alchemy', 'sorrow_alchemy', 'reality_facing', 'mind_insight', 'time_transformation', 'compassion_rebirth', 'meditation_solitude'].includes(systemKey) || isSeth2027Course(systemKey)
 
   // 并行获取进度和分数（避免顺序查询导致超时）
   const [progressMap, submissionsResult] = await Promise.all([
@@ -264,6 +275,27 @@ async function CourseContent({ systemKey }: { systemKey: string }) {
           completionMap={completionMap}
           scoreMap={scoreMap}
           bypassScoreCheck={bypassDateCheck}
+        />
+      )
+    }
+
+    // 2027 年赛斯《个人实相的本质》12 个月度课程共用一个日历视图
+    if (isSeth2027Course(systemKey)) {
+      // 日历只需要 id / 标题 / 序号。正文不随页面数据下发到浏览器，
+      // 否则日期没到的内容能在开发者工具里直接读到（日期锁只拦得住详情页）。
+      const calendarContents = contents.map(c => ({
+        id: c.id,
+        title: c.title,
+        sequence_number: c.sequence_number,
+      }))
+      return (
+        <Seth2027CourseView
+          courseSystem={courseSystem}
+          contents={calendarContents}
+          completionMap={completionMap}
+          scoreMap={scoreMap}
+          bypassScoreCheck={bypassDateCheck}
+          systemKey={systemKey}
         />
       )
     }

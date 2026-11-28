@@ -27,9 +27,11 @@ import {
   Heart,
   Flame,
   Lightbulb,
-  Zap
+  Zap,
+  Sparkles
 } from 'lucide-react'
 import { usePortalCourses } from '@/lib/hooks/usePortalCourses'
+import { getSeth2027Course } from '@/lib/courses/seth2027'
 import { ConsciousnessTreeView } from '@/components/consciousness/ConsciousnessTreeView'
 import UserProfileModal from '@/components/UserProfileModal'
 import { InteractionLog } from '@/components/aip/InteractionLog'
@@ -116,7 +118,7 @@ export function PortalClient({
       case 'meditation_solitude':
         return TreePine
       default:
-        return BookOpen
+        return getSeth2027Course(systemKey) ? Sparkles : BookOpen
     }
   }
 
@@ -152,7 +154,8 @@ export function PortalClient({
       case 'meditation_solitude':
         return 'from-slate-500/20 to-indigo-500/20 border-slate-400/30'
       default:
-        return 'from-gray-500/20 to-gray-600/20 border-gray-400/30'
+        // 2027 赛斯月度课程：配色来自统一配置
+        return getSeth2027Course(systemKey)?.cardGradient ?? 'from-gray-500/20 to-gray-600/20 border-gray-400/30'
     }
   }
 
@@ -189,7 +192,7 @@ export function PortalClient({
       case 'meditation_solitude':
         return 'rgba(148, 163, 184, 0.4)'
       default:
-        return 'rgba(156, 163, 175, 0.3)' // 灰色
+        return getSeth2027Course(systemKey)?.borderColor ?? 'rgba(156, 163, 175, 0.3)' // 灰色
     }
   }
 

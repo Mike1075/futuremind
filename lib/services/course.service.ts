@@ -8,6 +8,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import type { CourseSystem, CourseContent } from '@/lib/supabase/database.types'
+import { getSeth2027Course, seth2027CourseDate } from '@/lib/courses/seth2027'
 
 export class CourseService {
   /**
@@ -356,6 +357,12 @@ export class CourseService {
     const now = new Date()
     const chinaTime = new Date(now.getTime() + 8 * 60 * 60 * 1000)
     const today = new Date(chinaTime.getUTCFullYear(), chinaTime.getUTCMonth(), chinaTime.getUTCDate())
+
+    // 2027 年赛斯月度课程（seth2027_01…12）：第N天 = 2027年该月N日
+    const seth2027 = getSeth2027Course(systemKey)
+    if (seth2027) {
+      return today >= seth2027CourseDate(seth2027, sequenceNumber)
+    }
 
     let courseDate: Date
 

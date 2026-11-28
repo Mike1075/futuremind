@@ -160,7 +160,7 @@ export function formatCourseText(
             <div key={index} className="space-y-2">
               {lines.map((line, i) => {
                 const lineTrimmed = line.trim()
-                const stepMatch = lineTrimmed.match(/^(\d+)\.\s*([^：:]+)[:：]\s*(.*)$/)
+                const stepMatch = matchStep(lineTrimmed)
                 if (stepMatch) {
                   const [, num, rawStepTitle, stepContent] = stepMatch
                   // 去除 Markdown **加粗** 标记，避免显示为文字
@@ -193,7 +193,7 @@ export function formatCourseText(
         }
 
         // === 单行步骤（1. 停止：xxx）===
-        const singleStepMatch = trimmed.match(/^(\d+)\.\s*([^：:]+)[:：]\s*(.*)$/)
+        const singleStepMatch = matchStep(trimmed)
         if (singleStepMatch && !trimmed.includes('\n')) {
           const [, num, rawStepTitle, stepContent] = singleStepMatch
           // 去除 Markdown **加粗** 标记
@@ -261,6 +261,18 @@ export function formatCourseText(
         )
       })}
     </div>
+  )
+}
+
+/**
+ * 匹配「1. 标题：正文」步骤行，返回 [整行, 序号, 标题, 正文]。
+ * 标题整体加粗（1. **标题**：正文）时按加粗边界取标题——标题里自己带冒号
+ * （如 **第一个转向：从旁观者回到创作者**：）也不会被从中间截断、漏出 ** 符号。
+ */
+function matchStep(line: string): RegExpMatchArray | null {
+  return (
+    line.match(/^(\d+)\.\s*\*\*(.+?)\*\*[:：]\s*(.*)$/) ||
+    line.match(/^(\d+)\.\s*([^：:]+)[:：]\s*(.*)$/)
   )
 }
 
