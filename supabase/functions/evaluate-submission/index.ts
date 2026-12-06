@@ -10,7 +10,25 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 // ⚠️ 2026-07-11：xAI Grok 服务批改全线失败（作业卡在 under_review），已回退到 OpenAI。
 // ⚠️ 2026-09-10：OpenAI 账户额度耗尽（insufficient_quota/credit_balance_exhausted），批改全线失败，改用 MiniMax M3。
 // 若日后 OpenAI/xAI 恢复，改回对应 KEY + endpoint + model 即可（见下方调用处）。
-const MINIMAX_API_KEY = Deno.env.get('MINIMAX_API_KEY')!
+// ⚠️ 2026-12-06：MiniMax Token Plan 额度用完（429），批改全线失败。改为两把 key 轮换：
+// 按顺序试，前一把报错（额度/鉴权/网络）就换下一把。两把是两个独立账号的额度。
+const MINIMAX_API_KEYS = [Deno.env.get('MINIMAX_API_KEY'), Deno.env.get('MINIMAX_API_KEY_2')]
+  .filter((k): k is string => !!k)
+
+// AI 服务不可用（所有 key 都失败）时抛这个，方便给学员返回看得懂的提示
+class AiUnavailableError extends Error {}
+const AI_BUSY_MESSAGE = 'AI 老师暂时繁忙，作业还没有交上。请不要关闭页面，过几分钟再点一次「提交作业」。'
+
+// 批改没走完时，删掉刚创建的那条「待批改」记录，避免每次失败都在库里留一条没有分数的重复作业
+async function discardPendingSubmission(submissionId: string | null) {
+  if (!submissionId) return
+  const { error } = await supabase
+    .from('user_submissions')
+    .delete()
+    .eq('id', submissionId)
+    .eq('status', 'under_review')
+  if (error) console.error('⚠️ 清理未完成的提交记录失败:', error)
+}
 
 // 初始化Supabase客户端（使用Service Role绕过RLS）
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
@@ -158,6 +176,9 @@ serve(async (req) => {
     })
   }
 
+  // 本次请求创建的提交记录 id（批改失败时用来清理）
+  let createdSubmissionId: string | null = null
+
   try {
     // 1. 解析请求
     const { user_id, content_id, submission_content, submission_type = 'reflection', is_public = false } = await req.json()
@@ -222,6 +243,7 @@ serve(async (req) => {
     }
 
     const submission_id = newSubmission.id
+    createdSubmissionId = submission_id
     console.log(`✅ 提交记录已创建：submission_id=${submission_id}`)
 
     // 3. 搜集上下文信息
@@ -328,44 +350,67 @@ serve(async (req) => {
     // 5. 调用 MiniMax M3 API 进行评估
     console.log('🤖 调用 MiniMax M3 API 进行评估...')
 
-    const minimaxResponse = await fetch('https://api.minimaxi.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${MINIMAX_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: 'MiniMax-M3',
-        messages: [
-          {
-            role: 'system',
-            content: '你是一位专业的教育评估专家。请严格按照JSON格式返回评估结果。',
-          },
-          {
-            role: 'user',
-            content: prompt,
-          },
-        ],
-        temperature: 0.7,
-        max_tokens: 1000,
-        // 关掉思考模式：M3 默认会把 <think>…</think> 混进正文，reasoning_effort/enable_thinking 会被忽略，只有这个参数有效
-        thinking: { type: 'disabled' },
-        // 强制纯 JSON 输出：M3 偶尔会在 JSON 前面加一段散文式前言，导致 JSON.parse 失败
-        response_format: { type: 'json_object' },
-      }),
+    const requestBody = JSON.stringify({
+      model: 'MiniMax-M3',
+      messages: [
+        {
+          role: 'system',
+          content: '你是一位专业的教育评估专家。请严格按照JSON格式返回评估结果。',
+        },
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+      temperature: 0.7,
+      max_tokens: 1000,
+      // 关掉思考模式：M3 默认会把 <think>…</think> 混进正文，reasoning_effort/enable_thinking 会被忽略，只有这个参数有效
+      thinking: { type: 'disabled' },
+      // 强制纯 JSON 输出：M3 偶尔会在 JSON 前面加一段散文式前言，导致 JSON.parse 失败
+      response_format: { type: 'json_object' },
     })
 
-    if (!minimaxResponse.ok) {
-      const errorText = await minimaxResponse.text()
-      console.error('❌ MiniMax API 调用失败:', errorText)
-      throw new Error(`MiniMax API error: ${errorText}`)
+    // 按顺序试每一把 key，前一把失败就换下一把
+    let minimaxData: any = null
+    const keyErrors: string[] = []
+    for (let i = 0; i < MINIMAX_API_KEYS.length; i++) {
+      try {
+        const minimaxResponse = await fetch('https://api.minimaxi.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${MINIMAX_API_KEYS[i]}`,
+          },
+          body: requestBody,
+          // 单把 key 最多等 25 秒：卡住不回也算失败，换下一把（正常批改约 5~10 秒）
+          signal: AbortSignal.timeout(25000),
+        })
+
+        if (!minimaxResponse.ok) {
+          throw new Error(`HTTP ${minimaxResponse.status} ${await minimaxResponse.text()}`)
+        }
+
+        const data = await minimaxResponse.json()
+        // MiniMax 原生接口额度耗尽时会返回 HTTP 200 但错误藏在 base_resp 里
+        if (data.base_resp?.status_code && data.base_resp.status_code !== 0) {
+          throw new Error(data.base_resp.status_msg || JSON.stringify(data.base_resp))
+        }
+        if (!data.choices?.[0]?.message?.content) {
+          throw new Error(`返回里没有内容: ${JSON.stringify(data).slice(0, 300)}`)
+        }
+
+        minimaxData = data
+        if (i > 0) console.log(`⚠️ 第 1 把 key 失败，已改用第 ${i + 1} 把 key 完成批改`)
+        break
+      } catch (keyError) {
+        const msg = keyError instanceof Error ? keyError.message : String(keyError)
+        console.error(`❌ MiniMax 第 ${i + 1} 把 key 调用失败:`, msg)
+        keyErrors.push(`key${i + 1}: ${msg}`)
+      }
     }
 
-    const minimaxData = await minimaxResponse.json()
-    // MiniMax 原生接口额度耗尽时会返回 HTTP 200 但错误藏在 base_resp 里
-    if (minimaxData.base_resp?.status_code && minimaxData.base_resp.status_code !== 0) {
-      console.error('❌ MiniMax API 返回错误:', minimaxData.base_resp)
-      throw new Error(`MiniMax API error: ${minimaxData.base_resp.status_msg || JSON.stringify(minimaxData.base_resp)}`)
+    if (!minimaxData) {
+      throw new AiUnavailableError(`MiniMax API error（共 ${MINIMAX_API_KEYS.length} 把 key 全部失败）: ${keyErrors.join(' | ')}`)
     }
     let aiResultText = minimaxData.choices[0].message.content
 
@@ -400,8 +445,9 @@ serve(async (req) => {
       aiResult = JSON.parse(cleanedText)
     } catch (parseError) {
       console.error('❌ 解析AI返回的JSON失败:', parseError)
+      await discardPendingSubmission(createdSubmissionId)
       return new Response(
-        JSON.stringify({ error: 'AI返回格式错误', details: aiResultText }),
+        JSON.stringify({ error: AI_BUSY_MESSAGE, details: aiResultText }),
         {
           status: 500,
           headers: {
@@ -519,10 +565,13 @@ serve(async (req) => {
     )
   } catch (error) {
     console.error('❌ 评估失败:', error)
+    await discardPendingSubmission(createdSubmissionId)
     return new Response(
       JSON.stringify({
-        error: error instanceof Error ? error.message : '评估失败',
-        details: error instanceof Error ? error.stack : undefined,
+        error: error instanceof AiUnavailableError
+          ? AI_BUSY_MESSAGE
+          : (error instanceof Error ? error.message : '评估失败'),
+        details: error instanceof Error ? error.message : undefined,
       }),
       {
         status: 500,
