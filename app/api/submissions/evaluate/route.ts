@@ -32,6 +32,7 @@ async function fetchWithRetry(
   retries: number = MAX_RETRIES
 ): Promise<Response> {
   let lastError: Error | null = null
+  let lastResponse: Response | null = null
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -47,6 +48,7 @@ async function fetchWithRetry(
       }
 
       // 服务端错误（5xx），记录并重试
+      lastResponse = response
       lastError = new Error(`Edge function returned ${response.status}`)
       logger.warn('Edge function call failed, retrying...', {
         attempt: attempt + 1,
@@ -67,7 +69,8 @@ async function fetchWithRetry(
     }
   }
 
-  // 所有重试都失败
+  // 所有重试都失败：边缘函数有明确回复就原样交回去，让学员看到它给的具体提示
+  if (lastResponse) return lastResponse
   throw lastError || new Error('All retries failed')
 }
 
