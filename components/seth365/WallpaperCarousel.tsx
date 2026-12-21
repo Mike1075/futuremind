@@ -23,6 +23,7 @@ import {
   formatDate,
   downloadWallpaperAsJpeg
 } from '@/lib/seth365/wallpaper'
+import { playFlipSound } from '@/lib/seth365/sound'
 
 interface WallpaperCarouselProps {
   date: Date
@@ -94,11 +95,13 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
   }, [isPlaying, wallpapers.length])
 
   const goToPrev = () => {
+    playFlipSound()
     setIsRevealed(true)
     setCurrentIndex((prev) => (prev - 1 + wallpapers.length) % wallpapers.length)
   }
 
   const goToNext = () => {
+    playFlipSound()
     setIsRevealed(true)
     setCurrentIndex((prev) => (prev + 1) % wallpapers.length)
   }
@@ -180,7 +183,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
                   // 主图停在牌背时，点一下就翻开当前这张
                   <button
                     type="button"
-                    onClick={() => setIsRevealed(true)}
+                    onClick={() => { playFlipSound(); setIsRevealed(true) }}
                     aria-label={`翻开${getDisplayName(currentWallpaper)}`}
                     className="relative h-full w-full flex items-center justify-center"
                   >
@@ -204,7 +207,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
                   </div>
                 ) : (
                   <button type="button" aria-label="收回当前壁纸" className="relative h-full w-full"
-                    onClick={() => { setIsPlaying(false); setIsRevealed(false) }}>
+                    onClick={() => { playFlipSound(); setIsPlaying(false); setIsRevealed(false) }}>
                   <Image
                     src={getWallpaperUrl(currentWallpaper)}
                     alt={getDisplayName(currentWallpaper)}
@@ -279,6 +282,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
                 aria-pressed={isOpen}
                 aria-label={isOpen ? `收回${getDisplayName(wallpaper)}` : `翻开${getDisplayName(wallpaper)}`}
                 onClick={() => {
+                  playFlipSound()
                   setIsPlaying(false)
                   if (index === currentIndex) {
                     // 选中的牌再点一次收回成牌背；牌背再点一次重新翻开
