@@ -191,6 +191,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
                       <span className="text-sm text-gray-400">牌背加载失败，点击翻开当前壁纸</span>
                     ) : (
                       <Image
+                        unoptimized
                         src={backUrl}
                         alt={backAlt}
                         fill
@@ -209,6 +210,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
                   <button type="button" aria-label="收回当前壁纸" className="relative h-full w-full"
                     onClick={() => { playFlipSound(); setIsPlaying(false); setIsRevealed(false) }}>
                   <Image
+                    unoptimized
                     src={getWallpaperUrl(currentWallpaper)}
                     alt={getDisplayName(currentWallpaper)}
                     fill
@@ -349,6 +351,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
             </button>
 
             <Image
+              unoptimized
               src={isRevealed ? getWallpaperUrl(currentWallpaper) : backUrl}
               alt={isRevealed ? getDisplayName(currentWallpaper) : backAlt}
               fill

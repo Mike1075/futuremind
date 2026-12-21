@@ -29,6 +29,18 @@ const nextConfig: NextConfig = {
         source: '/sb/:path*',
         headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }],
       },
+      {
+        source: '/seth365/wallpapers/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        source: '/seth365/backs/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        source: '/seth365/sounds/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
     ]
   },
   images: {
