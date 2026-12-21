@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Smartphone, Monitor, Apple, Laptop, Download, ChevronLeft, ChevronRight,
   AlertCircle, Copy, Check, CloudDownload, RotateCw, ArrowUpRight } from 'lucide-react'
 import { getLatestUnlockedDate, getWallpaperUrl } from '@/lib/seth365/wallpaper'
+import { playFlipSound } from '@/lib/seth365/sound'
 import Image from 'next/image'
 
 // 检测是否在微信浏览器中
@@ -70,7 +71,7 @@ function DeckPreview() {
           return (
             <button className={'sd-card sd-pos'+(offset+1)} key={offset}
               aria-label={offset ? '查看'+title : open ? '查看牌背' : '翻开今日壁纸'}
-              onClick={() => offset ? change(offset) : setOpen(!open)}>
+              onClick={() => { if (offset) { change(offset) } else { playFlipSound(); setOpen(!open) } }}>
               <span className={offset === 0 && open ? 'sd-turn' : ''}>
                 <Image src={'/seth365/backs/month_'+String(month+1).padStart(2,'0')+'.webp'}
                   alt={title} width={941} height={1672} unoptimized priority={offset===0}/>
@@ -87,7 +88,7 @@ function DeckPreview() {
         <div aria-live="polite">{open ? '今日壁纸' : (index+1)+'月 · '+themes[index]}</div>
         <button aria-label="下一款牌背" onClick={()=>change(1)}><ChevronRight size={18}/></button>
       </div>
-      <button className="sd-flip" onClick={()=>setOpen(!open)}><RotateCw size={14}/>{open?'翻回牌背':'翻开今日一牌'}</button>
+      <button className="sd-flip" onClick={() => { playFlipSound(); setOpen(!open) }}><RotateCw size={14}/>{open?'翻回牌背':'翻开今日一牌'}</button>
     </section>
   )
 }
@@ -186,7 +187,7 @@ const windowsInstructions = {
       title: '2. 运行程序',
       steps: [
         '双击 Seth365.exe 启动。2.0.2 起首次启动自动创建桌面快捷方式，删除后可在设置里恢复',
-        '如有安全提示，请暂停并核对下载来源和文件校验值。',
+        '首次运行若弹出蓝色「Windows 已保护你的电脑」提示，因本软件免费且未购买商业代码签名证书，属正常现象。确认从本官网或官方网盘下载后，点击「更多信息」→「仍要运行」即可启动',
         '运行后，应用会在系统托盘显示图标',
         '点击托盘图标打开主界面'
       ]
