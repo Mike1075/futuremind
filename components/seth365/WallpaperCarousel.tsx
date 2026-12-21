@@ -23,6 +23,7 @@ import {
   formatDate,
   downloadWallpaperAsJpeg
 } from '@/lib/seth365/wallpaper'
+import { useOpeningCard } from './useOpeningCard'
 import { playFlipSound } from '@/lib/seth365/sound'
 
 interface WallpaperCarouselProps {
@@ -68,6 +69,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
 
   const wallpapers = getFilteredWallpapers()
   const currentWallpaper = wallpapers[currentIndex]
+  const opening = useOpeningCard(currentWallpaper ? getWallpaperUrl(currentWallpaper) : "", setIsRevealed)
   // 没翻开的牌一律显示当月牌背
   const backUrl = `/seth365/backs/month_${String(date.getMonth() + 1).padStart(2, '0')}.webp`
   const backAlt = `${date.getMonth() + 1}月牌背`
@@ -137,7 +139,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
 
   return (
     <>
-      <motion.div
+      <motion.div {...opening}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/20 overflow-hidden"
