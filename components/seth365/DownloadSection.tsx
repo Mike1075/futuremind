@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Smartphone, Monitor, Apple, Laptop, Download, ChevronLeft, ChevronRight,
   AlertCircle, Copy, Check, CloudDownload, RotateCw, ArrowUpRight } from 'lucide-react'
 import { getLatestUnlockedDate, getWallpaperUrl } from '@/lib/seth365/wallpaper'
+import { useOpeningCard } from './useOpeningCard'
 import { playFlipSound } from '@/lib/seth365/sound'
 import Image from 'next/image'
 
@@ -29,7 +30,7 @@ const platforms = {
   android: { label: '安卓', icon: Smartphone, format: 'APK', tip: '支持定时更换桌面与锁屏壁纸，具体功能取决于机型。' },
   ios: { label: 'iOS', icon: Apple, format: 'App Store', tip: '适用于 iPhone 和 iPad，可用「快捷指令」自动换壁纸。' },
   windows: { label: 'Windows', icon: Monitor, format: 'ZIP', tip: '解压后运行 Seth365.exe，可设置桌面壁纸切换时间。' },
-  macos: { label: 'macOS', icon: Laptop, format: 'DMG', tip: '可手动设为桌面，2.0.2 起支持菜单栏控制和运行中定时切换。' },
+  macos: { label: 'macOS', icon: Laptop, format: 'DMG', tip: '可手动设为桌面，支持菜单栏控制和后台定时切换。' },
 }
 
 const themes = ['象牙棉纸','胡桃黄铜','宋瓷天青','暖玉陶脂','晨曦贝母','祖母绿绒',
@@ -39,6 +40,7 @@ function DeckPreview() {
   const [index, setIndex] = useState(11)
   const [face, setFace] = useState('')
   const [open, setOpen] = useState(false)
+  const opening = useOpeningCard(face, setOpen)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let day = ''
@@ -62,7 +64,7 @@ function DeckPreview() {
     setIndex(i => (i + step + 12) % 12)
   }
   return (
-    <section className="sd-stage" aria-label="十二月令牌背预览">
+    <section {...opening} className="sd-stage" aria-label="十二月令牌背预览">
       <div className="sd-fan">
         <div className="sd-orbit" aria-hidden="true"><i>✧</i><i>✦</i><i>✧</i></div>
         {[-1,1,0].map(offset => {
@@ -235,7 +237,7 @@ const macosInstructions = {
     {
       title: '3. 使用方法',
       steps: [
-        '2.0.2 起可在设置中选定时切换和显示模式，也能在菜单栏立即换一张。请保持程序运行。',
+        '2.0.2 起可在设置中选定时切换和显示模式，也能在菜单栏立即换一张。新版请从「应用程序」打开并允许后台活动，退出后也可自动切换。',
         '也可以手动选择壁纸并设为桌面'
       ]
     },
