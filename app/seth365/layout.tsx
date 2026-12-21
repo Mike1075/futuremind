@@ -1,8 +1,8 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: '赛斯365 - 每日灵感壁纸',
-  description: '赛斯365每日灵感壁纸，让智慧装点你的每一天'
+  title: '赛斯365 · 每日一牌｜2027 日历壁纸与客户端下载',
+  description: '翻开今日一牌，预览十二月令牌背，按日期保存中英文壁纸，下载安卓、iOS、Windows 和 macOS 客户端。'
 }
 
 export default function Seth365Layout({
@@ -12,7 +12,6 @@ export default function Seth365Layout({
 }) {
   return (
     <div className="min-h-screen">
-      {/* 背景由全局 CosmicBackground/VortexBackground 提供 */}
       {children}
     </div>
   )

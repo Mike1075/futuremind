@@ -2,24 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Smartphone,
-  Monitor,
-  Apple,
-  Laptop,
-  Download,
-  ChevronDown,
-  ChevronUp,
-  Info,
-  CheckCircle2,
-  AlertCircle,
-  ExternalLink,
-  RefreshCw,
-  Copy,
-  Check,
-  CloudDownload,
-  QrCode
-} from 'lucide-react'
+import { Smartphone, Monitor, Apple, Laptop, Download, ChevronLeft, ChevronRight,
+  AlertCircle, Copy, Check, CloudDownload, RotateCw, ArrowUpRight } from 'lucide-react'
+import { getLatestUnlockedDate, getWallpaperUrl } from '@/lib/seth365/wallpaper'
 import Image from 'next/image'
 
 // 检测是否在微信浏览器中
@@ -39,73 +24,63 @@ interface DownloadData {
   updated_at: string
 }
 
-interface PlatformConfig {
-  platform: Platform
-  title: string
-  icon: React.ComponentType<{ className?: string }>
-  description: string
-  features: string[]
-  comingSoonText?: string
+const platforms = {
+  android: { label: '安卓', icon: Smartphone, format: 'APK', tip: '支持定时更换桌面与锁屏壁纸，具体功能取决于机型。' },
+  ios: { label: 'iOS', icon: Apple, format: 'App Store', tip: '适用于 iPhone 和 iPad，可用「快捷指令」自动换壁纸。' },
+  windows: { label: 'Windows', icon: Monitor, format: 'ZIP', tip: '解压后打开 Seth365.exe，可设置桌面壁纸切换时间。' },
+  macos: { label: 'macOS', icon: Laptop, format: 'DMG', tip: '打开安装包，将 Seth365 拖入「应用程序」。' },
 }
 
-const platformConfigs: PlatformConfig[] = [
-  {
-    platform: 'android',
-    title: 'Android 版',
-    icon: Smartphone,
-    description: '支持自动切换壁纸和锁屏，每日灵感触手可及',
-    features: [
-      '自动切换桌面壁纸',
-      '自动切换锁屏壁纸',
-      '多种切换触发方式（定时/解锁/Home键）',
-      '支持中英文壁纸筛选',
-      '支持竖版/横版壁纸筛选',
-      '海报编辑器（替换二维码）',
-      '完全离线使用，无需网络',
-      '点击应用内"检查更新"获取最新版本'
-    ]
-  },
-  {
-    platform: 'windows',
-    title: 'Windows 版',
-    icon: Monitor,
-    description: 'Windows 桌面客户端，让每日灵感装点你的电脑',
-    features: [
-      '自动切换桌面壁纸',
-      '6种显示模式（模糊背景、裁切填充等）',
-      '定时自动切换',
-      '系统托盘常驻',
-      '支持中英文壁纸筛选',
-      '完全离线使用，无需网络',
-      '点击应用内"检查更新"获取最新版本'
-    ]
-  },
-  {
-    platform: 'macos',
-    title: 'macOS 版',
-    icon: Laptop,
-    description: 'Mac 桌面客户端，让每日灵感装点你的 Mac',
-    features: [
-      '自动切换桌面壁纸',
-      '6种显示模式（模糊背景、裁切填充等）',
-      '定时自动切换 + 后台切换',
-      '菜单栏常驻',
-      '支持中英文壁纸筛选',
-      '完全离线使用，无需网络'
-    ]
-  },
-  {
-    platform: 'ios',
-    title: 'iOS 版',
-    icon: Apple,
-    description: '在 App Store 搜索"Seth365"下载',
-    features: [
-      '打开 App Store，搜索"Seth365"',
-      '找到应用后点击下载安装',
-      '支持自动切换壁纸和锁屏'
-    ]
+const themes = ['象牙棉纸','胡桃黄铜','宋瓷天青','暖玉陶脂','晨曦贝母','祖母绿绒',
+  '盛夏炽金','暗夜星穹','青岚云影','秘境琉璃','玉翠鎏金','黑曜流金']
+
+function DeckPreview() {
+  const [index, setIndex] = useState(11)
+  const [face, setFace] = useState('')
+  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const date = getLatestUnlockedDate()
+    if (date) {
+      setIndex(date.getMonth())
+      setFace(getWallpaperUrl({date, language:'C', orientation:'S', index:1}))
+    }
+  }, [])
+  function change(step: number) {
+    setOpen(false)
+    setIndex(i => (i + step + 12) % 12)
   }
-]
+  return (
+    <section className="sd-stage" aria-label="十二月令牌背预览">
+      <div className="sd-fan">
+        <div className="sd-orbit" aria-hidden="true"><i>✧</i><i>✦</i><i>✧</i></div>
+        {[-1,1,0].map(offset => {
+          const month = (index + offset + 12) % 12
+          const title = (month+1) + '月 · ' + themes[month]
+          return (
+            <button className={'sd-card sd-pos'+(offset+1)} key={offset}
+              aria-label={offset ? '查看'+title : open ? '查看牌背' : '翻开今日壁纸'}
+              onClick={() => offset ? change(offset) : setOpen(!open)}>
+              <span className={offset === 0 && open ? 'sd-turn' : ''}>
+                <Image src={'/seth365/backs/month_'+String(month+1).padStart(2,'0')+'.webp'}
+                  alt={title} width={941} height={1672} unoptimized priority={offset===0}/>
+                {offset===0 && face && !failed && <Image className="sd-face" src={face}
+                  alt="今日中文竖版壁纸" width={941} height={1672} unoptimized onError={()=>setFailed(true)}/>}
+                {offset===0 && failed && <b className="sd-face">今日壁纸暂未加载<br/>点击返回</b>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="sd-control">
+        <button aria-label="上一款牌背" onClick={()=>change(-1)}><ChevronLeft size={18}/></button>
+        <div aria-live="polite">{open ? '今日壁纸' : (index+1)+'月 · '+themes[index]}</div>
+        <button aria-label="下一款牌背" onClick={()=>change(1)}><ChevronRight size={18}/></button>
+      </div>
+      <button className="sd-flip" onClick={()=>setOpen(!open)}><RotateCw size={14}/>{open?'翻回牌背':'翻开今日一牌'}</button>
+    </section>
+  )
+}
 
 const androidInstructions = {
   title: 'Android 安装使用说明',
@@ -116,7 +91,8 @@ const androidInstructions = {
         '点击上方"下载"按钮下载 APK 文件',
         '下载完成后，点击通知栏中的下载完成提示',
         '如果提示"不允许安装未知应用"，请点击"设置"并开启权限',
-        '返回后继续安装即可'
+        '返回后继续安装即可',
+        '老用户直接覆盖安装即可，无需卸载旧版（2.0 新版统一从 2026 年 12 月起收录，如有喜欢的 2026 年 1–11 月壁纸请先保存至相册）'
       ]
     },
     {
@@ -130,8 +106,8 @@ const androidInstructions = {
     {
       title: '3. 检查更新',
       steps: [
-        '打开应用后，点击右上角菜单',
-        '选择"检查更新"',
+        '打开应用后，点击底部「设置」页签',
+        '点击「检查更新」',
         '如有新版本会提示下载更新'
       ]
     },
@@ -193,7 +169,7 @@ const windowsInstructions = {
         '点击上方"下载"按钮，下载 ZIP 压缩包',
         '右键点击 ZIP 文件 → 选择"解压到当前文件夹"（或"全部解压缩"）',
         '解压后会有 3 个文件：Seth365.exe（主程序）、Seth365_switch.exe（后台切换，无需手动运行）、使用说明.txt',
-        '如果浏览器提示"不常见的下载"，点击保留即可'
+        '如果浏览器提示下载风险，请先核对文件来源和版本。'
       ]
     },
     {
@@ -208,7 +184,7 @@ const windowsInstructions = {
     {
       title: '3. 基本使用',
       steps: [
-        '选择日期查看壁纸，点击壁纸可设置为桌面',
+        '每天打开翻开当日智慧牌，点击「抽一张」可随机重温已解锁牌面，也可在「牌册」按月浏览并设为桌面',
         '开启自动切换后，会按设定间隔自动更换壁纸',
         '更多使用方法请查看解压后的「使用说明.txt」'
       ]
@@ -235,25 +211,22 @@ const macosInstructions = {
       steps: [
         '点击上方"下载"按钮下载 DMG 文件',
         '双击 DMG 文件打开',
-        '将 Seth365Mac 拖入"应用程序"文件夹'
+        '将 Seth365 拖入"应用程序"文件夹'
       ]
     },
     {
-      title: '2. 首次打开（重要）',
+      title: '2. 首次打开（已通过苹果官方公证）',
       steps: [
-        '首次打开可能提示"无法打开"，这是正常的安全提示',
-        '方法一：右键点击应用 → 选择"打开" → 点击"打开"',
-        '方法二：系统设置 → 隐私与安全性 → 找到"已阻止" → 点击"仍要打开"',
-        '后续打开无需重复此步骤'
+        '2.0 新版已通过苹果官方公证，拖入「应用程序」后双击即可直接打开，不会再弹出安全拦截',
+        '如系统提示无法验证来源，请暂停安装，核对下载地址和版本。'
       ]
     },
     {
       title: '3. 使用方法',
       steps: [
-        '运行后，应用会在菜单栏显示图标',
-        '点击菜单栏图标打开主界面',
-        '选择日期查看壁纸，点击壁纸可设置为桌面',
-        '开启"后台切换"可在关闭窗口后继续自动切换'
+        '打开后在顶部菜单栏也会显示图标，随时可唤出主界面',
+        '每天可翻开当日智慧牌，支持「抽一张」随机灵感牌和「牌册」浏览',
+        '开启定时自动切换后，可按设定间隔自动更换桌面壁纸'
       ]
     },
     {
@@ -281,7 +254,9 @@ const macosInstructions = {
 export function DownloadSection() {
   const [downloads, setDownloads] = useState<Record<string, DownloadData>>({})
   const [loading, setLoading] = useState(true)
-  const [expandedPlatform, setExpandedPlatform] = useState<Platform | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [platform, select] = useState<Platform>('android')
+  const [copyFailed, setCopyFailed] = useState(false)
   const [showInstructions, setShowInstructions] = useState<'android' | 'windows' | 'macos' | null>(null)
   const [isWeChat, setIsWeChat] = useState(false)
   const [copiedPlatform, setCopiedPlatform] = useState<Platform | null>(null)
@@ -290,16 +265,21 @@ export function DownloadSection() {
   // 检测微信浏览器
   useEffect(() => {
     setIsWeChat(isWeChatBrowser())
+    const ua = navigator.userAgent
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) select('ios')
+    else if (/Windows/.test(ua)) select('windows')
+    else if (/Macintosh/.test(ua)) select('macos')
   }, [])
 
   // 复制下载链接
   const copyDownloadUrl = async (platform: Platform, url: string) => {
     try {
+      setCopyFailed(false)
       await navigator.clipboard.writeText(url)
       setCopiedPlatform(platform)
       setTimeout(() => setCopiedPlatform(null), 2000)
     } catch (err) {
-      console.error('复制失败:', err)
+      setCopyFailed(true)
     }
   }
 
@@ -309,18 +289,22 @@ export function DownloadSection() {
       e.preventDefault()
       setShowWeChatTip(true)
       // 同时复制链接
-      copyDownloadUrl(platform, url)
+      copyDownloadUrl(platform, new URL(url, location.href).href)
     }
   }
 
   // 从 API 获取下载信息
   useEffect(() => {
+    const controller = new AbortController()
+    const timeout = setTimeout(()=>controller.abort(), 15000)
+    let active = true
+    setLoading(true)
     const fetchDownloads = async () => {
       try {
-        const res = await fetch('/api/seth365/downloads')
+        const res = await fetch('/api/seth365/downloads', { signal: controller.signal })
         const data = await res.json()
 
-        if (Array.isArray(data)) {
+        if (active && Array.isArray(data)) {
           const downloadsMap: Record<string, DownloadData> = {}
           data.forEach((item: DownloadData) => {
             downloadsMap[item.platform] = item
@@ -328,283 +312,89 @@ export function DownloadSection() {
           setDownloads(downloadsMap)
         }
       } catch (error) {
-        console.error('Failed to fetch downloads:', error)
+        if (active) console.error('Failed to fetch downloads:', error)
       } finally {
-        setLoading(false)
+        clearTimeout(timeout)
+        if (active) setLoading(false)
       }
     }
 
     fetchDownloads()
-  }, [])
+    return () => { active = false; clearTimeout(timeout); controller.abort() }
+  }, [attempt])
 
-  const toggleExpand = (platform: Platform) => {
-    setExpandedPlatform(expandedPlatform === platform ? null : platform)
-  }
-
-  const getDownloadUrl = (platform: Platform): string | null => {
-    const data = downloads[platform]
-    if (!data?.download_url) return null
-    // iOS 的 appstore:// 链接需要特殊处理
-    if (platform === 'ios' && data.download_url.startsWith('appstore://')) {
-      return null // 不提供直接下载，显示说明
-    }
-    return data.download_url
-  }
-
-  const getVersion = (platform: Platform): string | null => {
-    return downloads[platform]?.version || null
-  }
-
-  const isAvailable = (platform: Platform): boolean => {
-    const data = downloads[platform]
-    return !!data?.download_url
-  }
-
+  const item = platforms[platform]
+  const data = downloads[platform]
+  const raw = data?.download_url?.trim()
+  const url = platform === 'ios' && raw?.startsWith('appstore://')
+    ? 'https://apps.apple.com/app/id6756804155'
+    : raw && /^(https?:\/\/|\/(?!\/))/i.test(raw) ? raw : null
+  const version = data?.version?.replace(/^v/i, '')
+  const legacy = platform !== 'ios' && version && /^1[.]/.test(version)
+  const partial = platform === 'ios' && (!version || /^1[.]/.test(version) || version === '2.0.0')
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/20 p-6"
-    >
-      <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
-        <Download className="w-6 h-6 text-purple-400" />
-        多平台客户端下载
-      </h3>
-      <p className="text-sm text-gray-400 mb-6">
-        客户端可自动切换壁纸。下载失败？点"复制链接"后粘贴到浏览器打开
-      </p>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <RefreshCw className="w-6 h-6 text-purple-400 animate-spin" />
+    <>
+      <div className="sd-hero">
+        <div className="sd-copy">
+          <div className="sd-kicker">SETH 365   /   2027</div>
+          <h1>每日一牌</h1>
+          <p>每天翻开一张牌，读一句赛斯金句，<br/>给自己留一个小小的练习。</p>
+          <div className="sd-edition">十二月令 · 12 款牌背随月更换，也能固定你喜欢的一款。</div>
         </div>
-      ) : (
-        <div className="space-y-4">
-          {platformConfigs.map((item) => {
-            const Icon = item.icon
-            const isExpanded = expandedPlatform === item.platform
-            const downloadUrl = getDownloadUrl(item.platform)
-            const version = getVersion(item.platform)
-            const available = isAvailable(item.platform)
-
-            return (
-              <div
-                key={item.platform}
-                className="bg-white/5 rounded-xl border border-white/10 overflow-hidden"
-              >
-                {/* 平台头部 */}
-                <div
-                  className="p-4 cursor-pointer hover:bg-white/5 transition-colors"
-                  onClick={() => toggleExpand(item.platform)}
-                >
-                  {/* 第一行：图标、标题版本、展开箭头 */}
-                  <div className="flex items-center gap-3 sm:gap-4">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-purple-300" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-semibold text-white flex items-center gap-2">
-                          {item.title}
-                          {version && (
-                            <span className="text-xs text-gray-500 font-normal">
-                              v{version}
-                            </span>
-                          )}
-                        </h4>
-                        <div className="flex items-center">
-                          {isExpanded ? (
-                            <ChevronUp className="w-5 h-5 text-gray-400" />
-                          ) : (
-                            <ChevronDown className="w-5 h-5 text-gray-400" />
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-sm text-gray-400 mt-0.5">{item.description}</p>
-                    </div>
-                  </div>
-
-                  {/* 第二行：操作按钮 */}
-                  {available && downloadUrl && (
-                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/10">
-                      <a
-                        href={downloadUrl}
-                        download
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleDownloadClick(e, item.platform, downloadUrl)
-                        }}
-                        className="btn-stardust flex-1 sm:flex-none px-6 py-2.5 text-sm flex items-center justify-center gap-2"
-                      >
-                        <Download className="w-4 h-4" />
-                        下载安装包
-                      </a>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          copyDownloadUrl(item.platform, downloadUrl)
-                        }}
-                        className="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-gray-300 text-sm flex items-center gap-1.5 transition-colors"
-                        title="复制下载链接"
-                      >
-                        {copiedPlatform === item.platform ? (
-                          <>
-                            <Check className="w-4 h-4 text-green-400" />
-                            <span className="hidden sm:inline text-green-400">已复制</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-4 h-4" />
-                            <span className="hidden sm:inline">复制链接</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
-                  {available && !downloadUrl && item.platform === 'ios' && (
-                    <div className="mt-3 pt-3 border-t border-white/10">
-                      <span className="text-sm text-purple-400">在 App Store 搜索 "Seth365" 下载</span>
-                    </div>
-                  )}
-                  {!available && (
-                    <div className="mt-3 pt-3 border-t border-white/10">
-                      <span className="text-sm text-gray-500">{item.comingSoonText || '即将推出'}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* 展开内容 */}
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="overflow-hidden"
-                    >
-                      <div className="px-4 pb-4 border-t border-white/10 pt-4">
-                        {/* 功能特性 */}
-                        <div className="mb-4">
-                          <h5 className="text-sm font-medium text-gray-300 mb-2">
-                            功能特性
-                          </h5>
-                          <ul className="space-y-1.5">
-                            {item.features.map((feature, index) => (
-                              <li
-                                key={index}
-                                className="flex items-center gap-2 text-sm text-gray-400"
-                              >
-                                <CheckCircle2 className="w-4 h-4 text-green-400 flex-shrink-0" />
-                                {feature}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        {/* 更新说明 */}
-                        {downloads[item.platform]?.release_notes && (
-                          <div className="mb-4 bg-purple-500/10 rounded-lg p-3">
-                            <h5 className="text-sm font-medium text-purple-300 mb-1">
-                              更新说明 (v{version})
-                            </h5>
-                            <p className="text-sm text-gray-400">
-                              {downloads[item.platform].release_notes}
-                            </p>
-                          </div>
-                        )}
-
-                        {/* 使用说明链接 */}
-                        {(item.platform === 'android' || item.platform === 'windows' || item.platform === 'macos') && (
-                          <button
-                            onClick={() => setShowInstructions(item.platform as 'android' | 'windows' | 'macos')}
-                            className="flex items-center gap-2 text-sm text-purple-400 hover:text-purple-300 transition-colors"
-                          >
-                            <Info className="w-4 h-4" />
-                            查看详细使用说明
-                            <ExternalLink className="w-3 h-3" />
-                          </button>
-                        )}
-
-                        {/* iOS 特殊提示 */}
-                        {item.platform === 'ios' && (
-                          <div className="flex items-start gap-2 text-sm text-purple-300 bg-purple-500/10 rounded-lg p-3">
-                            <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                            <span>
-                              💡 支持通过 iOS「快捷指令」实现每天自动换壁纸，详见 App 内「设置 → 自动换壁纸」指南
-                            </span>
-                          </div>
-                        )}
-
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* 备用下载通道 - 百度网盘 */}
-      <div className="mt-6 bg-amber-500/10 rounded-xl border border-amber-500/30 p-5">
-        <div className="flex items-center gap-2 mb-3">
-          <CloudDownload className="w-5 h-5 text-amber-400" />
-          <h4 className="font-semibold text-amber-300">备用下载通道</h4>
-        </div>
-
-        <p className="text-sm text-gray-400 mb-4">
-          如果上方下载链接无法使用（网络问题、地区限制等），可扫码从百度网盘下载
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
-          {/* 二维码 */}
-          <div className="bg-white p-2 rounded-lg flex-shrink-0">
-            <Image
-              src="/seth365/baidu-pan-qr.png"
-              alt="百度网盘下载二维码"
-              width={120}
-              height={120}
-              className="w-[120px] h-[120px]"
-            />
+        <DeckPreview/>
+        <section className="sd-download" aria-label="客户端下载">
+          <div className="sd-tabs" role="group" aria-label="选择设备">
+            {(Object.keys(platforms) as Platform[]).map(key=>{
+              const {label,icon: Icon}=platforms[key]
+              return <button key={key} aria-pressed={platform===key}
+                onClick={()=>{select(key);setCopyFailed(false)}}><Icon size={21}/>{label}</button>
+            })}
           </div>
-
-          {/* 说明文字 */}
-          <div className="flex-1 text-center sm:text-left">
-            <div className="flex items-center gap-2 justify-center sm:justify-start mb-2">
-              <QrCode className="w-4 h-4 text-amber-400" />
-              <span className="text-sm text-gray-300 font-medium">扫码下载</span>
-            </div>
-            <p className="text-xs text-gray-500 mb-3">
-              网盘内包含所有平台安装包：
-            </p>
-            <ul className="text-xs text-gray-400 space-y-2">
-              <li className="flex items-center gap-2">
-                <Apple className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
-                <span>
-                  <span className="text-gray-300">Seth365Mac_v1.3.0.dmg</span>
-                  <span className="text-gray-500 ml-1">- 苹果电脑 Mac</span>
-                </span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Monitor className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
-                <span>
-                  <span className="text-gray-300">Seth365_v1.5.1.zip</span>
-                  <span className="text-gray-500 ml-1">- Windows 电脑</span>
-                </span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Smartphone className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
-                <span>
-                  <span className="text-gray-300">Seth365-v1.3.1.apk</span>
-                  <span className="text-gray-500 ml-1">- 安卓手机</span>
-                </span>
-              </li>
-            </ul>
+          <div className="sd-actions">
+            {url ? <>
+              <a href={url} onClick={e=>handleDownloadClick(e,platform,url)} target="_blank" rel="noopener noreferrer">
+                {platform==='ios'?<ArrowUpRight size={19}/>:<Download size={18}/>}
+                {platform==='ios'?'前往 App Store':'下载 '+item.label+' 版 · '+item.format}
+              </a>
+              <button onClick={()=>copyDownloadUrl(platform,new URL(url,location.href).href)}>
+                {copiedPlatform===platform?<><Check size={16}/>已复制</>:<><Copy size={16}/>复制链接</>}
+              </button>
+            </> : loading ? <span role="status">正在获取下载地址…</span> : <button onClick={()=>setAttempt(a=>a+1)}>暂未获取链接，点击重试</button>}
           </div>
-        </div>
+          {copyFailed && url && <input aria-label="请手动复制下载链接" readOnly value={url} onFocus={e=>e.target.select()}/>}
+          {url && (legacy || partial) && <p className="sd-notice" role="status">
+            {legacy ? '当前链接为旧版，不含 2027 全年壁纸。' : 'iOS 2.0.0 收录 2027 年上半年壁纸，最新版本以 App Store 为准。'}
+          </p>}
+          <div className="sd-meta">
+            <span>{platform !== 'ios' && version && 'v'+version+' · '}{item.tip}</span>
+            {platform!=='ios' && <button onClick={()=>setShowInstructions(platform)}>安装说明</button>}
+          </div>
+          {!partial && data?.release_notes && <details><summary>版本说明</summary><p>{data.release_notes}</p></details>}
+        </section>
       </div>
-
+      <aside className="sd-baidu" aria-labelledby="baidu-title">
+        <div>
+          <h2 id="baidu-title"><CloudDownload size={24}/>备用下载通道 · 百度网盘</h2>
+          <p>如果上方链接下载较慢或打不开，可扫码或直接前往百度网盘。请核对文件版本，iPhone 和 iPad 请使用 App Store。</p>
+          <a href="https://pan.baidu.com/s/1137-Vo9SpJnYgRBRfTvpQw?pwd=ccic" target="_blank" rel="noopener noreferrer">
+            打开百度网盘 <ArrowUpRight size={17}/>
+          </a>
+        </div>
+        <ul aria-label="安装包格式">
+          <li><Laptop size={18}/>苹果电脑 Mac <span>DMG</span></li>
+          <li><Monitor size={18}/>Windows 电脑 <span>ZIP</span></li>
+          <li><Smartphone size={18}/>安卓手机 <span>APK</span></li>
+        </ul>
+        <figure>
+          <Image src="/seth365/baidu-pan-qr.png" width={148} height={148} unoptimized alt="百度网盘下载二维码"/>
+          <figcaption>扫码下载 · 提取码 ccic</figcaption>
+        </figure>
+      </aside>
+      <aside className="sd-year">
+        <strong>2027 全年版</strong>
+        <p>完整版内置 2,920 张壁纸，安装一次，离线按日解锁。安卓小包不含壁纸，首次安装请选择完整版。</p>
+        <small>当前可下载的版本以各平台说明为准。</small>
+      </aside>
       {/* 使用说明弹窗 */}
       <AnimatePresence>
         {showInstructions && (
@@ -643,7 +433,7 @@ export function DownloadSection() {
                   // Android 说明
                   androidInstructions.sections.map((section, index) => (
                     <div key={index}>
-                      <h4 className="text-lg font-semibold text-purple-300 mb-3">
+                      <h4 className="text-lg font-semibold text-amber-300 mb-3">
                         {section.title}
                       </h4>
                       {section.steps && (
@@ -675,7 +465,7 @@ export function DownloadSection() {
                   // Windows 说明
                   windowsInstructions.sections.map((section, index) => (
                     <div key={index}>
-                      <h4 className="text-lg font-semibold text-purple-300 mb-3">
+                      <h4 className="text-lg font-semibold text-amber-300 mb-3">
                         {section.title}
                       </h4>
                       {section.steps && (
@@ -689,7 +479,7 @@ export function DownloadSection() {
                         <div className="space-y-2">
                           {section.modes.map((mode, i) => (
                             <div key={i} className="flex gap-2 text-sm">
-                              <span className="text-purple-300 font-medium">
+                              <span className="text-amber-300 font-medium">
                                 {mode.name}：
                               </span>
                               <span className="text-gray-400">{mode.desc}</span>
@@ -703,7 +493,7 @@ export function DownloadSection() {
                   // macOS 说明
                   macosInstructions.sections.map((section, index) => (
                     <div key={index}>
-                      <h4 className="text-lg font-semibold text-purple-300 mb-3">
+                      <h4 className="text-lg font-semibold text-amber-300 mb-3">
                         {section.title}
                       </h4>
                       {section.steps && (
@@ -717,7 +507,7 @@ export function DownloadSection() {
                         <div className="space-y-2">
                           {section.modes.map((mode, i) => (
                             <div key={i} className="flex gap-2 text-sm">
-                              <span className="text-purple-300 font-medium">
+                              <span className="text-amber-300 font-medium">
                                 {mode.name}：
                               </span>
                               <span className="text-gray-400">{mode.desc}</span>
@@ -760,14 +550,14 @@ export function DownloadSection() {
               </h3>
 
               <p className="text-gray-400 text-sm mb-4">
-                微信内无法直接下载文件，下载链接已复制到剪贴板
+                {copyFailed ? '请返回并长按下载链接复制，或用系统浏览器打开。' : '微信内无法直接下载文件，请使用系统浏览器打开。'}
               </p>
 
               <div className="bg-white/5 rounded-lg p-3 mb-4">
                 <p className="text-sm text-gray-300">
-                  请点击右上角 <span className="text-purple-400">···</span> 按钮
+                  请点击右上角 <span className="text-amber-400">···</span> 按钮
                   <br />
-                  选择 <span className="text-purple-400">"在浏览器中打开"</span>
+                  选择 <span className="text-amber-400">"在浏览器中打开"</span>
                 </p>
               </div>
 
@@ -781,6 +571,6 @@ export function DownloadSection() {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </>
   )
 }
