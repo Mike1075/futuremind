@@ -11,7 +11,6 @@ import {
   Play,
   Maximize2,
   X,
-  QrCode
 } from 'lucide-react'
 import {
   Wallpaper,
@@ -27,17 +26,16 @@ import {
 
 interface WallpaperCarouselProps {
   date: Date
-  onOpenPosterEditor: (wallpaper: Wallpaper) => void
   onOpenBatchDownload: () => void
 }
 
 type FilterType = 'all' | 'chinese' | 'english' | 'portrait' | 'landscape'
 
-export function WallpaperCarousel({ date, onOpenPosterEditor, onOpenBatchDownload }: WallpaperCarouselProps) {
+export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarouselProps) {
   const allWallpapers = getWallpapersForDate(date)
   const [filter, setFilter] = useState<FilterType>('all')
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [isPlaying, setIsPlaying] = useState(true)
+  const [isPlaying, setIsPlaying] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [imageError, setImageError] = useState<Record<number, boolean>>({})
 
@@ -236,7 +234,8 @@ export function WallpaperCarousel({ date, onOpenPosterEditor, onOpenBatchDownloa
           {wallpapers.map((wallpaper, index) => (
             <button
               key={`${wallpaper.language}${wallpaper.orientation}${wallpaper.index}`}
-              onClick={() => setCurrentIndex(index)}
+              aria-pressed={index === currentIndex}
+              onClick={() => { setIsPlaying(false); setCurrentIndex(index) }}
               className={`relative flex-shrink-0 w-16 h-20 rounded-lg overflow-hidden border-2 transition-all ${
                 index === currentIndex
                   ? 'border-purple-500 scale-105'
@@ -244,7 +243,9 @@ export function WallpaperCarousel({ date, onOpenPosterEditor, onOpenBatchDownloa
               }`}
             >
               <Image
-                src={getWallpaperUrl(wallpaper)}
+                key={index === currentIndex ? "front" : "back"}
+                unoptimized
+                src={index === currentIndex ? getWallpaperUrl(wallpaper) : `/seth365/backs/month_${String(date.getMonth()+1).padStart(2,"0")}.webp` }
                 alt={getDisplayName(wallpaper)}
                 fill
                 className="object-cover"
@@ -268,13 +269,6 @@ export function WallpaperCarousel({ date, onOpenPosterEditor, onOpenBatchDownloa
           >
             <Download className="w-4 h-4" />
             批量下载
-          </button>
-          <button
-            onClick={() => onOpenPosterEditor(currentWallpaper)}
-            className="btn-stardust px-6 py-2 flex items-center gap-2"
-          >
-            <QrCode className="w-4 h-4" />
-            生成我的海报
           </button>
         </div>
       </motion.div>
