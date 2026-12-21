@@ -16,7 +16,21 @@ export default function Seth365Page() {
   const router = useRouter()
   // 浏览器本地日期决定解锁日，避免静态生成时固定在构建日期。
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
-  useEffect(() => { setSelectedDate(getLatestUnlockedDate()) }, [])
+  useEffect(() => {
+    let latest = getLatestUnlockedDate()
+    setSelectedDate(latest)
+    const refresh = () => {
+      const next = getLatestUnlockedDate()
+      const previous = latest?.toDateString()
+      if (previous !== next?.toDateString()) {
+        latest = next
+        setSelectedDate(current => current?.toDateString() === previous ? next : current)
+      }
+    }
+    const timer = window.setInterval(refresh, 30000)
+    window.addEventListener('focus', refresh)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
+  }, [])
   const [showCalendar, setShowCalendar] = useState(false)
   const [showBatchDownload, setShowBatchDownload] = useState(false)
   const [lockedDateInfo, setLockedDateInfo] = useState<{ date: Date; daysUntil: number } | null>(null)

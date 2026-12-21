@@ -37,7 +37,10 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [imageError, setImageError] = useState<Record<number, boolean>>({})
+  const [imageError, setImageError] = useState<Record<string, boolean>>({})
+  // 当前这张牌是否已翻开；false 时主图和缩略图都显示当月牌背
+  const [isRevealed, setIsRevealed] = useState(false)
+  const [backError, setBackError] = useState(false)
 
   // 根据筛选条件获取壁纸列表
   const getFilteredWallpapers = useCallback(() => {
@@ -64,10 +67,18 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
 
   const wallpapers = getFilteredWallpapers()
   const currentWallpaper = wallpapers[currentIndex]
+  // 没翻开的牌一律显示当月牌背
+  const backUrl = `/seth365/backs/month_${String(date.getMonth() + 1).padStart(2, '0')}.webp`
+  const backAlt = `${date.getMonth() + 1}月牌背`
 
-  // 切换时重置索引
+  // 切换时重置索引，并清掉上一批筛选留下的加载失败标记
   useEffect(() => {
     setCurrentIndex(0)
+    setIsRevealed(false)
+    setIsPlaying(false)
+    setIsFullscreen(false)
+    setImageError({})
+    setBackError(false)
   }, [filter, date])
 
   // 自动轮播
@@ -75,6 +86,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
     if (!isPlaying || wallpapers.length <= 1) return
 
     const timer = setInterval(() => {
+      setIsRevealed(true)
       setCurrentIndex((prev) => (prev + 1) % wallpapers.length)
     }, 5000) // 5秒切换
 
@@ -82,10 +94,12 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
   }, [isPlaying, wallpapers.length])
 
   const goToPrev = () => {
+    setIsRevealed(true)
     setCurrentIndex((prev) => (prev - 1 + wallpapers.length) % wallpapers.length)
   }
 
   const goToNext = () => {
+    setIsRevealed(true)
     setCurrentIndex((prev) => (prev + 1) % wallpapers.length)
   }
 
@@ -155,27 +169,51 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
           <div className="relative aspect-[3/4] md:aspect-video bg-black/50 overflow-hidden">
             <AnimatePresence mode="wait">
               <motion.div
-                key={currentIndex}
+                key={`${filter}-${isRevealed ? 'front' : 'back'}-${currentIndex}`}
                 initial={{ opacity: 0, x: 50 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -50 }}
                 transition={{ duration: 0.3 }}
                 className="absolute inset-0 flex items-center justify-center"
               >
-                {imageError[currentIndex] ? (
+                {!isRevealed ? (
+                  // 主图停在牌背时，点一下就翻开当前这张
+                  <button
+                    type="button"
+                    onClick={() => setIsRevealed(true)}
+                    aria-label={`翻开${getDisplayName(currentWallpaper)}`}
+                    className="relative h-full w-full flex items-center justify-center"
+                  >
+                    {backError ? (
+                      <span className="text-sm text-gray-400">牌背加载失败，点击翻开当前壁纸</span>
+                    ) : (
+                      <Image
+                        src={backUrl}
+                        alt={backAlt}
+                        fill
+                        className="object-contain"
+                        onError={() => setBackError(true)}
+                        priority
+                      />
+                    )}
+                  </button>
+                ) : imageError[getWallpaperUrl(currentWallpaper)] ? (
                   <div className="text-center text-gray-400">
                     <p>图片加载失败</p>
-                    <p className="text-sm mt-2">请确保图片已上传到正确位置</p>
+                    <p className="text-sm mt-2">请稍后重试，或点下方小牌切换</p>
                   </div>
                 ) : (
+                  <button type="button" aria-label="收回当前壁纸" className="relative h-full w-full"
+                    onClick={() => { setIsPlaying(false); setIsRevealed(false) }}>
                   <Image
                     src={getWallpaperUrl(currentWallpaper)}
                     alt={getDisplayName(currentWallpaper)}
                     fill
                     className="object-contain"
-                    onError={() => setImageError((prev) => ({ ...prev, [currentIndex]: true }))}
+                    onError={() => setImageError((prev) => ({ ...prev, [getWallpaperUrl(currentWallpaper)]: true }))}
                     priority
                   />
+                  </button>
                 )}
               </motion.div>
             </AnimatePresence>
@@ -200,6 +238,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
 
             {/* 全屏按钮 */}
             <button
+              disabled={!isRevealed} hidden={!isRevealed}
               onClick={() => setIsFullscreen(true)}
               className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 flex items-center justify-center transition-colors"
             >
@@ -209,7 +248,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
             {/* 播放/暂停按钮 */}
             {wallpapers.length > 1 && (
               <button
-                onClick={() => setIsPlaying(!isPlaying)}
+                onClick={() => { setIsRevealed(true); setIsPlaying(!isPlaying) }}
                 className="absolute bottom-4 right-4 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 flex items-center justify-center transition-colors"
               >
                 {isPlaying ? (
@@ -223,7 +262,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
             {/* 图片信息 */}
             <div className="absolute bottom-4 left-4 bg-black/50 rounded-lg px-3 py-1.5">
               <span className="text-white text-sm">
-                {getDisplayName(currentWallpaper)} ({currentIndex + 1}/{wallpapers.length})
+                {isRevealed ? getDisplayName(currentWallpaper) : '点击翻开'} ({currentIndex + 1}/{wallpapers.length})
               </span>
             </div>
           </div>
@@ -231,32 +270,47 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
 
         {/* 缩略图导航 */}
         <div className="flex gap-2 p-4 overflow-x-auto">
-          {wallpapers.map((wallpaper, index) => (
-            <button
-              key={`${wallpaper.language}${wallpaper.orientation}${wallpaper.index}`}
-              aria-pressed={index === currentIndex}
-              onClick={() => { setIsPlaying(false); setCurrentIndex(index) }}
-              className={`relative flex-shrink-0 w-16 h-20 rounded-lg overflow-hidden border-2 transition-all ${
-                index === currentIndex
-                  ? 'border-purple-500 scale-105'
-                  : 'border-transparent opacity-60 hover:opacity-100'
-              }`}
-            >
-              <Image
-                key={index === currentIndex ? "front" : "back"}
-                unoptimized
-                src={index === currentIndex ? getWallpaperUrl(wallpaper) : `/seth365/backs/month_${String(date.getMonth()+1).padStart(2,"0")}.webp` }
-                alt={getDisplayName(wallpaper)}
-                fill
-                className="object-cover"
-              />
-            </button>
-          ))}
+          {wallpapers.map((wallpaper, index) => {
+            // 只有当前这张翻开时显示牌面，其余永远是当月牌背
+            const isOpen = index === currentIndex && isRevealed
+            return (
+              <button
+                key={`${wallpaper.language}${wallpaper.orientation}${wallpaper.index}`}
+                aria-pressed={isOpen}
+                aria-label={isOpen ? `收回${getDisplayName(wallpaper)}` : `翻开${getDisplayName(wallpaper)}`}
+                onClick={() => {
+                  setIsPlaying(false)
+                  if (index === currentIndex) {
+                    // 选中的牌再点一次收回成牌背；牌背再点一次重新翻开
+                    setIsRevealed((prev) => !prev)
+                  } else {
+                    setCurrentIndex(index)
+                    setIsRevealed(true)
+                  }
+                }}
+                className={`relative flex-shrink-0 w-16 h-20 rounded-lg overflow-hidden border-2 transition-all ${
+                  index === currentIndex
+                    ? 'border-purple-500 scale-105'
+                    : 'border-transparent opacity-60 hover:opacity-100'
+                }`}
+              >
+                <Image
+                  key={isOpen ? 'front' : 'back'}
+                  unoptimized
+                  src={isOpen ? getWallpaperUrl(wallpaper) : backUrl}
+                  alt={isOpen ? getDisplayName(wallpaper) : backAlt}
+                  fill
+                  className="object-cover"
+                />
+              </button>
+            )
+          })}
         </div>
 
         {/* 操作按钮 */}
         <div className="flex flex-wrap justify-center gap-3 p-4 border-t border-white/10">
           <button
+            disabled={!isRevealed} style={{ opacity: isRevealed ? 1 : 0.45 }}
             onClick={() => handleDownload(currentWallpaper)}
             className="btn-stardust px-6 py-2 flex items-center gap-2"
           >
@@ -291,8 +345,8 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
             </button>
 
             <Image
-              src={getWallpaperUrl(currentWallpaper)}
-              alt={getDisplayName(currentWallpaper)}
+              src={isRevealed ? getWallpaperUrl(currentWallpaper) : backUrl}
+              alt={isRevealed ? getDisplayName(currentWallpaper) : backAlt}
               fill
               className="object-contain"
               onClick={(e) => e.stopPropagation()}
@@ -325,7 +379,7 @@ export function WallpaperCarousel({ date, onOpenBatchDownload }: WallpaperCarous
             {/* 图片信息 */}
             <div className="absolute bottom-8 left-1/2 -translate-x-1/2 bg-black/50 rounded-lg px-4 py-2">
               <span className="text-white">
-                {formatDate(currentWallpaper.date)} - {getDisplayName(currentWallpaper)} ({currentIndex + 1}/{wallpapers.length})
+                {formatDate(currentWallpaper.date)} - {isRevealed ? getDisplayName(currentWallpaper) : '点击翻开'} ({currentIndex + 1}/{wallpapers.length})
               </span>
             </div>
           </motion.div>
