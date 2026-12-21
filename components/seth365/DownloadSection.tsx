@@ -27,8 +27,8 @@ interface DownloadData {
 const platforms = {
   android: { label: '安卓', icon: Smartphone, format: 'APK', tip: '支持定时更换桌面与锁屏壁纸，具体功能取决于机型。' },
   ios: { label: 'iOS', icon: Apple, format: 'App Store', tip: '适用于 iPhone 和 iPad，可用「快捷指令」自动换壁纸。' },
-  windows: { label: 'Windows', icon: Monitor, format: 'ZIP', tip: '解压后打开 Seth365.exe，可设置桌面壁纸切换时间。' },
-  macos: { label: 'macOS', icon: Laptop, format: 'DMG', tip: '打开安装包，将 Seth365 拖入「应用程序」。' },
+  windows: { label: 'Windows', icon: Monitor, format: 'ZIP', tip: '解压后运行 Seth365.exe，可设置桌面壁纸切换时间。' },
+  macos: { label: 'macOS', icon: Laptop, format: 'DMG', tip: '可手动设为桌面，2.0.2 起支持菜单栏控制和运行中定时切换。' },
 }
 
 const themes = ['象牙棉纸','胡桃黄铜','宋瓷天青','暖玉陶脂','晨曦贝母','祖母绿绒',
@@ -40,14 +40,24 @@ function DeckPreview() {
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    const date = getLatestUnlockedDate()
-    if (date) {
+    let day = ''
+    const refresh = () => {
+      const date = getLatestUnlockedDate()
+      if (!date || day === date.toDateString()) return
+      day = date.toDateString()
+      setOpen(false)
+      setFailed(false)
       setIndex(date.getMonth())
       setFace(getWallpaperUrl({date, language:'C', orientation:'S', index:1}))
     }
+    refresh()
+    const timer = window.setInterval(refresh, 30000)
+    window.addEventListener('focus', refresh)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [])
   function change(step: number) {
     setOpen(false)
+    setFailed(false)
     setIndex(i => (i + step + 12) % 12)
   }
   return (
@@ -168,15 +178,15 @@ const windowsInstructions = {
       steps: [
         '点击上方"下载"按钮，下载 ZIP 压缩包',
         '右键点击 ZIP 文件 → 选择"解压到当前文件夹"（或"全部解压缩"）',
-        '解压后会有 3 个文件：Seth365.exe（主程序）、Seth365_switch.exe（后台切换，无需手动运行）、使用说明.txt',
+        '只需运行 Seth365.exe。2.0.2 起后台切换组件已内置。',
         '如果浏览器提示下载风险，请先核对文件来源和版本。'
       ]
     },
     {
       title: '2. 运行程序',
       steps: [
-        '双击 Seth365.exe 即可启动',
-        '如果 Windows 提示"已阻止"，点击"更多信息"→"仍要运行"',
+        '双击 Seth365.exe 启动。2.0.2 起首次启动自动创建桌面快捷方式，删除后可在设置里恢复',
+        '如有安全提示，请暂停并核对下载来源和文件校验值。',
         '运行后，应用会在系统托盘显示图标',
         '点击托盘图标打开主界面'
       ]
@@ -184,7 +194,7 @@ const windowsInstructions = {
     {
       title: '3. 基本使用',
       steps: [
-        '每天打开翻开当日智慧牌，点击「抽一张」可随机重温已解锁牌面，也可在「牌册」按月浏览并设为桌面',
+        '点击主牌翻开当日智慧牌，点击「抽一张」可随机重温已解锁牌面，也可在「牌册」按月浏览并设为桌面',
         '开启自动切换后，会按设定间隔自动更换壁纸',
         '更多使用方法请查看解压后的「使用说明.txt」'
       ]
@@ -217,20 +227,19 @@ const macosInstructions = {
     {
       title: '2. 首次打开（已通过苹果官方公证）',
       steps: [
-        '2.0 新版已通过苹果官方公证，拖入「应用程序」后双击即可直接打开，不会再弹出安全拦截',
+        '2.0 新版已通过苹果公证，拖入「应用程序」后双击打开',
         '如系统提示无法验证来源，请暂停安装，核对下载地址和版本。'
       ]
     },
     {
       title: '3. 使用方法',
       steps: [
-        '打开后在顶部菜单栏也会显示图标，随时可唤出主界面',
-        '每天可翻开当日智慧牌，支持「抽一张」随机灵感牌和「牌册」浏览',
-        '开启定时自动切换后，可按设定间隔自动更换桌面壁纸'
+        '2.0.2 起可在设置中选定时切换和显示模式，也能在菜单栏立即换一张。请保持程序运行。',
+        '也可以手动选择壁纸并设为桌面'
       ]
     },
     {
-      title: '4. 显示模式说明',
+      title: '4. 显示模式说明（2.0.2 起）',
       modes: [
         { name: '模糊背景（推荐）', desc: '完整显示壁纸，空白区域用模糊效果填充' },
         { name: '裁切填充', desc: '放大壁纸填满屏幕，超出部分裁切' },
